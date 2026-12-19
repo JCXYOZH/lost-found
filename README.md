@@ -2,7 +2,7 @@
 
 本项目采用原生 JSP、Servlet、JavaBean、JDBC、MVC、Session/Cookie 和 EL/JSTL 实现，运行环境固定为 JDK 8、Tomcat 9、MySQL 8，应用上下文为 `/lost-found`。
 
-> 当前进度：阶段 1“数据模型与迁移”。尚未进入后端接口和前端页面开发。
+> 当前进度：阶段 1 数据模型与迁移、阶段 2 后端接口、阶段 3 前端页面均已完成实现与自测；正处于阶段 3 交付核验，阶段 4 联调与回归尚未开始。
 
 ## 1. 已确认的设计基线
 
@@ -447,7 +447,7 @@ mvn package
 
 生成文件：`target/lost-found.war`，部署上下文为 `/lost-found`。
 
-集成测试通过以下环境变量连接固定开发库；未配置时相关测试自动跳过。测试记录测试前最大主键，结束后仅删除本次新增数据：
+集成测试通过以下环境变量连接固定开发库；未配置时数据库、HTTP 与 JSP 集成测试自动跳过。测试会记录各业务表测试前最大主键，结束后仅删除本次新增数据：
 
 ```powershell
 $env:LOST_FOUND_DB_URL = 'jdbc:mysql://<host>:3306/lost_found?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true'
@@ -456,16 +456,101 @@ $env:LOST_FOUND_DB_PASSWORD = '<password>'
 mvn test
 ```
 
-测试覆盖：
+真实 AI 连通性测试另由 `LOST_FOUND_REAL_AI_URL`、`LOST_FOUND_REAL_AI_KEY`、`LOST_FOUND_REAL_AI_MODEL` 控制，未设置时自动跳过。
 
-- BCrypt、参数校验、JSON 解析、六维规则评分和 AI 规则降级。
-- OpenAI 兼容 HTTP 请求、鉴权头、响应解析、超时节点和重试。
-- CSRF 校验、匿名认证跳转和管理员权限边界。
-- 真实 MySQL 的注册登录、发布审核、图片读写、搜索、收藏、留言、举报、匹配、认领交接、AI 失败降级、密码重置、强制改密和统计。
-- 使用嵌入式 Tomcat 9 执行 `/health`、`/api/csrf`、注册登录、AI 预览、401/403 和 CSRF 拒绝的真实 HTTP 验证。
+当前测试基线（11 个测试套件）：
 
-## 7. 当前阶段交付状态
+- `mvn package`：18 项测试，0 失败、0 错误；实时 AI 连通性用例按环境变量跳过 1 项，并已在本地模型服务启动后单独验证通过。
+- 覆盖 BCrypt 与参数校验、JSON 解析、六维规则评分、AI 规则降级、OpenAI 兼容 HTTP 调用的鉴权/解析/超时/重试、CSRF 与权限过滤。
+- 覆盖真实 MySQL 的注册登录、发布审核、图片读写、搜索、收藏、留言、举报、匹配、认领交接、AI 降级、密码重置、强制改密和统计。
+- 使用嵌入式 Tomcat 9 验证 `/health`、`/api/csrf`、注册登录、AI 预览、401/403、CSRF 拒绝及 JSP 编译渲染。
+- 使用 Edge 无头浏览器完成 57/57 项响应式与交互检查，覆盖 1440px、768px、390px 三种宽度。
 
-- 已完成：阶段 1 数据模型与迁移；阶段 2 后端接口、规则匹配、AI 接口封装与规则降级。
-- 当前状态：后端接口测试与 WAR 打包通过，未进行远程部署。
-- 下一阶段：经确认后进入前端页面，实现 `WEB-INF/jsp` 下的用户端与后台响应式页面；本轮不提前开发 JSP。
+## 7. 前端页面
+
+前端页面位于 `src/main/webapp/WEB-INF/jsp`，共 32 个 JSP 和 3 个公共片段；所有 JSP 均禁止直接访问。
+
+### 7.1 页面组成
+
+- 用户端：首页、登录注册、个人中心、我的发布/收藏/留言/认领、资料与密码、物品列表/搜索/发布/详情、公告列表/详情。
+- 管理端：管理员登录、工作台、用户、审核、物品、分类、地点、公告、留言、举报、认领、匹配、AI 建议、AI 日志、操作日志、统计图表。
+- 公共片段：响应式导航与页脚、一次性密码展示、分页组件。
+- 静态资源：`static/css/app.css`、`static/js/app.js`、`static/js/statistics.js`。
+
+### 7.2 交互与响应式
+
+- Bootstrap 5.3.3 和 ECharts 5.5.1 通过 WebJar 随 WAR 打包，不依赖外部 CDN。
+- 普通表单使用 URL 编码；文件发布表单使用 `multipart/form-data`；统一附带 CSRF 请求头。
+- 登录、注册、审核、认领、举报、收藏、删除、AI 建议等操作采用异步提交，统一显示成功或错误提示。
+- 发布页支持图片数量/大小前端预检和 AI 分类、关键词、完整性预览；AI 不可用时显示规则降级结果。
+- 统计页包含地点、分类、类型、状态、处理完成率、发布趋势 6 个图表，并支持近 7/30 天切换和容器缩放。
+- 网格在手机端单列展示；表格放入横向滚动容器；导航自动折叠；图片和卡片不溢出。
+- “我的发布”中待审核或已驳回信息可进入编辑页重新填写并提交审核。
+
+### 7.3 页面测试
+
+- `FrontendPageCompilationTest` 使用嵌入式 Tomcat 9 请求并编译全部公开、用户和管理端 JSP，同时校验静态资源返回 200 且响应不含 `JasperException`。
+- Edge 无头浏览器在 1440px、768px、390px 三种宽度下检查首页、物品列表、详情、个人中心和发布页，最终 57/57 项通过，无横向溢出和脚本异常。
+- 验证用户与管理员页面登录、AI 预览失败时的规则降级、后台用户/审核页面及 6 个 ECharts 图表渲染。
+- 数据库测试数据已在用例结束后清理，浏览器测试脚本不随 WAR 打包。
+
+## 8. IDEA 远程 Tomcat 配置与运行
+
+### 8.1 共享运行配置
+
+共享运行配置保存在 `.run/Remote-Tomcat-lost-found.run.xml`，名称为 `Remote Tomcat - lost-found`，类型为 Remote Tomcat。
+
+| 项目 | 配置值 |
+|---|---|
+| 远程服务器 | `10.151.137.121` |
+| Tomcat 安装目录 | `/usr/local/tomcat90` |
+| JDK | `/usr/local/java/jdk1.8.0_202` |
+| HTTP 端口 | `8080` |
+| JMX 端口 | `1099` |
+| RMI 回连主机 | `10.151.137.121` |
+| SFTP 主机/端口 | `10.151.137.121:22` |
+| SFTP 根目录（Path from root 基准） | `/usr/local/tomcat90` |
+| 暂存 Path from root | `lost-found-staging` |
+| 暂存绝对路径（Mapped as） | `/usr/local/tomcat90/lost-found-staging` |
+| Context XML Path from root | `conf/Catalina/localhost` |
+| AI 超时（服务器环境覆盖） | `15` 秒 |
+| 部署 Artifact | `lost-found:war exploded` |
+| 部署上下文 | `/lost-found` |
+| 访问 URL | `http://10.151.137.121:8080/lost-found` |
+
+配置要点：
+
+- IDEA 中需先存在名为 `Tomcat 9.0.98` 的本地应用服务器定义，用于提供 Servlet/JSP API；远程实际运行环境仍是 CentOS 7.9 上的 Tomcat 9。
+- IDEA 的 SFTP 根目录必须设为 Tomcat 基础目录 `/usr/local/tomcat90`；暂存 Artifact 放到 `lost-found-staging`，避免上传到 `webapps` 后与 IDEA 的 JMX 创建上下文发生自动部署竞争。
+- Context 描述符必须放在 `conf/Catalina/localhost`，由 IDEA 生成 `lost-found.xml`，其中 `docBase` 指向 `/usr/local/tomcat90/lost-found-staging/lost-found`。
+- 远程 Tomcat 的 `<Host>` 设置 `autoDeploy="false"`，保留默认的 `deployOnStartup`：运行期由 IDEA 通过 JMX 部署，重启时由 `conf/Catalina/localhost/lost-found.xml` 自动加载应用。
+- `setenv.sh` 将 `-Djava.rmi.server.hostname` 设为远程可达地址 `10.151.137.121`，不能使用 `0.0.0.0`。
+- 运行环境变量保存在服务器本地 `/etc/lost-found/lost-found.env`（权限 `600`），由 `/usr/local/tomcat90/bin/setenv.sh` 读取；该文件包含凭据，不进入 Git。
+- SSH 密码、数据库密码和 AI API Key 不得写入 `.run`、`.idea`、README 或版本库。
+
+### 8.2 运行测试步骤
+
+1. 在 IDEA 中打开 `Run/Debug Configurations`，选择 `Remote Tomcat - lost-found`。
+2. 确认 App Server 为 `Tomcat 9.0.98`，JMX 端口为 `1099`，URL 为 `http://10.151.137.121:8080/lost-found`。
+3. 确认 Deployment 为 `lost-found:war exploded`，Application context 为 `/lost-found`；Remote staging 类型为 `sftp`，Path from root 为 `lost-found-staging`，Mapped as 为 `/usr/local/tomcat90/lost-found-staging`。
+4. 在 IDEA 中执行 Run，确认控制台出现“已连接到服务器”“工件已成功部署”。
+5. 访问 `http://10.151.137.121:8080/lost-found/health`，预期 HTTP 200 且 JSON 中 `data.status` 为 `UP`。
+6. 验证 `/home`、`/user/login`、`/admin/login`、静态资源和 `/api/csrf` 均返回 200；测试结束后清理临时用户与业务测试数据。
+7. 首次启动会生成随机一次性管理员密码，仅记录在服务器 Tomcat 日志中；首次登录后必须立即改密。
+
+### 8.3 远程运行测试结果
+
+- IDEA Remote Tomcat 构建、SFTP 上传和 JMX 部署成功：上传 168 个文件（约 23MB），控制台显示工件已成功部署，远程 Context 为 `/lost-found`。
+- `/health` 返回 HTTP 200，`data.status=UP`；`/home`、`/user/login`、`/admin/login`、CSS/JS 静态资源与 `/api/csrf` 均返回 HTTP 200。
+- 使用临时用户验证远程注册、登录成功，测试后已清理临时用户、AI 调用与操作日志；初始管理员 `admin` 已创建且 `must_change_password=1`，明文一次性密码仅在服务器 Tomcat 日志中。
+- Tomcat 启动与本次部署日志未发现 `SEVERE`、`Exception` 或 `ERROR`。
+- 本地模型服务 `/v1/models` 与 `/chat/completions` 可从 Tomcat 服务器访问，直接调用 `/chat/completions` 返回 HTTP 200，实测约 8.2 秒；远程环境变量 `LOST_FOUND_AI_TIMEOUT_SECONDS` 已调整为 `15` 秒。
+- 调整后复测 `/ai/preview`：HTTP 200、`success=true`、`degraded=false`、耗时约 8.15 秒，返回 5 个关键词和完整 `rawJson`；`ai_call_log` 记录为 `success`、`degraded=0`。临时用户与测试数据已清理。
+
+## 9. 当前阶段交付状态
+
+- 已完成：阶段 1 数据模型与迁移；阶段 2 后端接口与 AI 集成；阶段 3 前端页面、静态资源与浏览器自测。
+- 最新本地自测：11 个测试套件、18 项测试、0 失败、0 错误；JSP 编译与嵌入式 Tomcat HTTP 验证通过；Edge 响应式浏览器检查 57/57 通过。
+- 远程配置：IDEA 共享运行配置、隔离暂存目录、Context 描述符、RMI 地址和服务器环境变量已配置；IDEA 远程部署、健康检查、页面与注册登录冒烟通过。
+- 远程复测：`LOST_FOUND_AI_TIMEOUT_SECONDS=15` 下真实 AI 预览已通过，非降级结果与 AI 调用日志验证成功。
+- 下一阶段：经确认后进入阶段 4 联调与回归，不提前执行生产发布。

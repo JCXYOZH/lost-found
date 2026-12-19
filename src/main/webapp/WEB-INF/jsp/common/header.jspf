@@ -1,0 +1,84 @@
+<%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8" %>
+<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
+<%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
+<c:set var="ctx" value="${pageContext.request.contextPath}"/>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="${sessionScope.csrfToken}">
+    <title><c:out value="${pageTitle}"/> · 拾光</title>
+    <link rel="stylesheet" href="${ctx}/webjars/bootstrap/5.3.3/css/bootstrap.min.css">
+    <link rel="stylesheet" href="${ctx}/static/css/app.css">
+</head>
+<body data-context-path="${ctx}">
+<nav class="navbar navbar-expand-lg navbar-dark app-navbar sticky-top shadow-sm">
+    <div class="container">
+        <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="${ctx}/${sessionScope.loginRole eq 'admin' ? 'admin/home' : 'home'}">
+            <span class="brand-mark">拾</span><span>拾光</span>
+        </a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="切换导航">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="mainNav">
+            <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                <c:choose>
+                    <c:when test="${isAdminPage}">
+                        <li class="nav-item"><a class="nav-link" href="${ctx}/admin/home">后台首页</a></li>
+                        <li class="nav-item"><a class="nav-link" href="${ctx}/admin/review">物品审核</a></li>
+                        <li class="nav-item"><a class="nav-link" href="${ctx}/admin/items">物品管理</a></li>
+                        <li class="nav-item"><a class="nav-link" href="${ctx}/admin/claims">认领处理</a></li>
+                        <li class="nav-item"><a class="nav-link" href="${ctx}/admin/matches">匹配记录</a></li>
+                        <li class="nav-item"><a class="nav-link" href="${ctx}/admin/ai-suggestions">AI 建议</a></li>
+                        <li class="nav-item dropdown">
+                            <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">更多管理</a>
+                            <ul class="dropdown-menu">
+                                <li><a class="dropdown-item" href="${ctx}/admin/users">用户管理</a></li>
+                                <li><a class="dropdown-item" href="${ctx}/admin/reports">举报处理</a></li>
+                                <li><a class="dropdown-item" href="${ctx}/admin/comments">留言管理</a></li>
+                                <li><a class="dropdown-item" href="${ctx}/admin/notices">公告管理</a></li>
+                                <li><a class="dropdown-item" href="${ctx}/admin/categories">分类管理</a></li>
+                                <li><a class="dropdown-item" href="${ctx}/admin/locations">地点管理</a></li>
+                                <li><a class="dropdown-item" href="${ctx}/admin/ai-logs">AI 调用日志</a></li>
+                                <li><a class="dropdown-item" href="${ctx}/admin/operation-logs">操作日志</a></li>
+                                <li><a class="dropdown-item" href="${ctx}/admin/statistics">统计图表</a></li>
+                                <li><a class="dropdown-item" href="${ctx}/home">返回前台</a></li>
+                            </ul>
+                        </li>
+                    </c:when>
+                    <c:otherwise>
+                        <li class="nav-item"><a class="nav-link" href="${ctx}/home">首页</a></li>
+                        <li class="nav-item"><a class="nav-link" href="${ctx}/item/list">失物招领</a></li>
+                        <li class="nav-item"><a class="nav-link" href="${ctx}/item/search">智能搜索</a></li>
+                        <li class="nav-item"><a class="nav-link" href="${ctx}/notice/list">公告</a></li>
+                        <li class="nav-item"><a class="nav-link" href="${ctx}/item/publish">发布信息</a></li>
+                    </c:otherwise>
+                </c:choose>
+            </ul>
+            <div class="d-flex align-items-center gap-2 flex-wrap py-2 py-lg-0">
+                <c:choose>
+                    <c:when test="${not empty sessionScope.loginUserId}">
+                        <c:if test="${not isAdminPage}">
+                            <a class="btn btn-sm btn-outline-light" href="${ctx}/personal">个人中心</a>
+                        </c:if>
+                        <c:if test="${sessionScope.loginRole eq 'admin' && not isAdminPage}">
+                            <a class="btn btn-sm btn-warning" href="${ctx}/admin/home">管理后台</a>
+                        </c:if>
+                        <span class="navbar-text text-white-50 small"><c:out value="${sessionScope.loginUsername}"/></span>
+                        <form action="${ctx}/user/logout" method="post" class="d-inline" data-ajax="true" data-success-redirect="${ctx}/home">
+                            <input type="hidden" name="_csrf" value="${sessionScope.csrfToken}">
+                            <button type="submit" class="btn btn-sm btn-light">退出</button>
+                        </form>
+                    </c:when>
+                    <c:otherwise>
+                        <a class="btn btn-sm btn-outline-light" href="${ctx}/user/login">登录</a>
+                        <a class="btn btn-sm btn-warning" href="${ctx}/user/register">注册</a>
+                    </c:otherwise>
+                </c:choose>
+            </div>
+        </div>
+    </div>
+</nav>
+<main class="py-4 py-lg-5">
+<div class="container">

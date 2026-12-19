@@ -1,0 +1,15 @@
+<%@ page pageEncoding="UTF-8" %>
+<c:if test="${not empty page && page.totalPages > 1}">
+<nav class="mt-4" aria-label="分页">
+    <ul class="pagination justify-content-center flex-wrap">
+        <li class="page-item ${page.page <= 1 ? 'disabled' : ''}"><a class="page-link pagination-link" href="?page=${page.page - 1}&pageSize=${page.pageSize}" data-page="${page.page - 1}" data-size="${page.pageSize}">上一页</a></li>
+        <c:set var="startPage" value="${page.page - 2 < 1 ? 1 : page.page - 2}"/>
+        <c:set var="endPage" value="${page.page + 2 > page.totalPages ? page.totalPages : page.page + 2}"/>
+        <c:forEach begin="${startPage}" end="${endPage}" var="n">
+            <li class="page-item ${n == page.page ? 'active' : ''}"><a class="page-link pagination-link" href="?page=${n}&pageSize=${page.pageSize}" data-page="${n}" data-size="${page.pageSize}">${n}</a></li>
+        </c:forEach>
+        <li class="page-item ${page.page >= page.totalPages ? 'disabled' : ''}"><a class="page-link pagination-link" href="?page=${page.page + 1}&pageSize=${page.pageSize}" data-page="${page.page + 1}" data-size="${page.pageSize}">下一页</a></li>
+    </ul>
+    <p class="text-center text-secondary small mb-0">共 ${page.total} 条，第 ${page.page} / ${page.totalPages} 页</p>
+</nav>
+</c:if>

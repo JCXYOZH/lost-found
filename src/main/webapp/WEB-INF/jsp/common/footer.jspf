@@ -1,0 +1,21 @@
+<%@ page pageEncoding="UTF-8" %>
+</div>
+</main>
+<footer class="app-footer py-4 mt-auto">
+    <div class="container d-flex flex-column flex-md-row justify-content-between gap-2 small text-secondary">
+        <span>拾光 · 校园失物招领与智能匹配平台</span>
+        <span>先核验，再认领；重要物品请通过平台留痕处理。</span>
+    </div>
+</footer>
+<div id="secretBox" class="position-fixed bottom-0 end-0 p-3 d-none" style="z-index: 1090; max-width: 460px;">
+    <div class="alert alert-warning shadow mb-0">
+        <div class="fw-semibold mb-1">一次性临时密码</div>
+        <div class="small text-secondary mb-2">关闭后将无法再次查看，请立即安全交付用户。</div>
+        <code id="secretValue" class="d-block p-2 bg-light rounded user-select-all"></code>
+        <button type="button" class="btn btn-sm btn-outline-dark mt-2" id="secretClose">我已记下</button>
+    </div>
+</div>
+<script src="${ctx}/webjars/bootstrap/5.3.3/js/bootstrap.bundle.min.js"></script>
+<script src="${ctx}/static/js/app.js"></script>
+</body>
+</html>

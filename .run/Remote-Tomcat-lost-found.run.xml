@@ -1,0 +1,75 @@
+<?xml version='1.0' encoding='utf-8'?>
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Remote Tomcat - lost-found" type="#com.intellij.j2ee.web.tomcat.TomcatRunConfigurationFactory" factoryName="Remote" APPLICATION_SERVER_NAME="Tomcat 9.0.98" ALTERNATIVE_JRE_ENABLED="false">
+    <option name="HOST" value="10.151.137.121" />
+    <option name="PORT" value="1099" />
+    <option name="LOCAL" value="false" />
+    <option name="OPEN_IN_BROWSER_URL" value="http://10.151.137.121:8080/lost-found" />
+    <option name="UPDATING_POLICY" value="hot-swap-classes" />
+    <deployment>
+      <artifact name="lost-found:war exploded">
+        <settings>
+          <option name="CONTEXT_PATH" value="/lost-found" />
+        </settings>
+      </artifact>
+    </deployment>
+    <server-settings>
+      <data>
+        <option name="targets">
+          <list>
+            <WatchedTargetModelImpl>
+              <option name="name" value="CONTEXT_XML" />
+              <option name="transportStagingTarget">
+                <TransportTarget>
+                  <option name="id" value="f3224f04-6920-4723-845d-402d7939873f" />
+                  <id>f3224f04-6920-4723-845d-402d7939873f</id>
+                </TransportTarget>
+              </option>
+              <option name="watchedLocalPath" value="" />
+              <watched-path />
+              <name>CONTEXT_XML</name>
+              <transport-target>
+                <TransportTarget>
+                  <option name="id" value="f3224f04-6920-4723-845d-402d7939873f" />
+                  <id>f3224f04-6920-4723-845d-402d7939873f</id>
+                </TransportTarget>
+              </transport-target>
+            </WatchedTargetModelImpl>
+            <StagingTargetModelImpl>
+              <option name="name" value="STAGING" />
+              <option name="stagingRemotePath" value="/usr/local/tomcat90/lost-found-staging" />
+              <option name="transportStagingTarget">
+                <TransportTarget>
+                  <option name="id" value="fa548509-1eda-4977-b62d-72e6f36512f5" />
+                  <id>fa548509-1eda-4977-b62d-72e6f36512f5</id>
+                </TransportTarget>
+              </option>
+              <staging-path>/usr/local/tomcat90/lost-found-staging</staging-path>
+              <name>STAGING</name>
+              <transport-target>
+                <TransportTarget>
+                  <option name="id" value="fa548509-1eda-4977-b62d-72e6f36512f5" />
+                  <id>fa548509-1eda-4977-b62d-72e6f36512f5</id>
+                </TransportTarget>
+              </transport-target>
+            </StagingTargetModelImpl>
+          </list>
+        </option>
+        <option name="transportHostId" value="9d8a7e1b-a145-4ead-84cc-e0c0895b69b3" />
+        <host-id>9d8a7e1b-a145-4ead-84cc-e0c0895b69b3</host-id>
+      </data>
+    </server-settings>
+    <predefined_log_file enabled="true" id="Tomcat" />
+    <predefined_log_file enabled="true" id="TOMCAT_LOCALHOST_LOG_ID" />
+    <RunnerSettings RunnerId="Debug">
+      <option name="DEBUG_PORT" value="62043" />
+      <option name="LOCAL" value="false" />
+    </RunnerSettings>
+    <method v="2">
+      <option name="Make" enabled="true" />
+      <option name="BuildArtifacts" enabled="true">
+        <artifact name="lost-found:war exploded" />
+      </option>
+    </method>
+  </configuration>
+</component>
