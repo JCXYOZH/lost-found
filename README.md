@@ -353,7 +353,119 @@ erDiagram
 
 当前远程 `lost_found` 数据库已执行 V001–V003，并通过结构、外键、唯一约束、CHECK 约束、种子数据和回滚测试。
 
-## 5. 当前阶段交付状态
+## 5. 后端接口
 
-- 已完成：统一数据模型、初始迁移、种子数据、字符集与时区约定、约束和索引。
-- 待后续阶段：Java 实体与 DAO、事务服务、管理员一次性密码初始化、后端接口、JSP 页面、联调回归。
+### 5.1 工程结构
+
+- `src/main/java/com/lzh/common`：常量、统一响应、分页、日期、校验、密码、JSON 与事务管理。
+- `src/main/java/com/lzh/config`：环境配置、Tomcat JDBC 连接池与应用上下文。
+- `src/main/java/com/lzh/model`、`dto`、`vo`：JavaBean、请求对象与视图对象。
+- `src/main/java/com/lzh/dao`：全部基于 `PreparedStatement` 的 JDBC 数据访问。
+- `src/main/java/com/lzh/service`：用户、物品、留言、认领、审核、匹配、AI、统计和日志业务。
+- `src/main/java/com/lzh/ai`：OpenAI 兼容客户端、上下文脱敏、Prompt、JSON 解析与规则降级。
+- `src/main/java/com/lzh/filter`：UTF-8、安全响应头、XSS 输入检查、CSRF、认证、管理员权限和异常日志。
+- `src/main/java/com/lzh/servlet`：用户端、后台与 AI 请求分发。
+- `src/main/webapp/WEB-INF/web.xml`：Filter、Servlet、上传限制和 Session 配置。
+
+### 5.2 运行配置
+
+所有敏感配置通过环境变量注入，不得写入代码或版本库：
+
+| 环境变量 | 说明 |
+|---|---|
+| `LOST_FOUND_DB_URL` | MySQL JDBC URL，数据库为 `lost_found` |
+| `LOST_FOUND_DB_USER` | 应用数据库账号 |
+| `LOST_FOUND_DB_PASSWORD` | 应用数据库密码 |
+| `LOST_FOUND_DB_POOL_SIZE` | 连接池大小，默认 20 |
+| `LOST_FOUND_UPLOAD_DIR` | 非 Web 根目录的图片上传目录 |
+| `LOST_FOUND_AI_BASE_URL` | OpenAI 兼容接口基地址，以 `/v1` 结尾 |
+| `LOST_FOUND_AI_API_KEY` | AI API Key |
+| `LOST_FOUND_AI_MODEL` | 模型名称 |
+| `LOST_FOUND_AI_TIMEOUT_SECONDS` | 单次超时，默认 5 秒 |
+| `LOST_FOUND_AI_RETRY_COUNT` | 失败重试次数，默认 1 |
+| `LOST_FOUND_AI_DISABLE_THINKING` | 是否关闭 Qwen 思考模式，默认 `true`；关闭后直接返回 JSON 内容 |
+| `LOST_FOUND_ADMIN_USERNAME` | 首次启动自动创建的管理员用户名，默认 `admin` |
+
+首次启动且数据库中不存在管理员时，应用生成 18 位随机密码，以 BCrypt 哈希写入并设置 `must_change_password=1`。明文临时密码仅在启动日志显示一次；管理员首次登录必须修改密码。
+
+### 5.3 已实现接口
+
+用户端：
+
+- `/user/login`、`/user/register`、`/user/logout`
+- `/user/profile`、`/user/profile/update`、`/user/password/update`
+- `/personal/posts`、`/personal/favorites`、`/personal/comments`、`/personal/claims`
+- `/item/list`、`/item/search`、`/item/detail`、`/item/publish`、`/item/delete`、`/item/favorite`、`/item/close`
+- `/comment/add`、`/comment/delete`、`/comment/my`
+- `/claim/submit`、`/claim/my`、`/claim/cancel`
+- `/report/submit`、`/notice/list`、`/notice/detail`、`/media/*`
+
+后台接口：
+
+- `/admin/login`、`/admin/home`、`/admin/users`
+- `/admin/review`、`/admin/review/item`、`/admin/items`、`/admin/item/complete`
+- `/admin/categories`、`/admin/category/save`、`/admin/category/status`
+- `/admin/locations`、`/admin/location/save`、`/admin/location/status`
+- `/admin/notices`、`/admin/notice/save`、`/admin/notice/status`、`/admin/notice/delete`
+- `/admin/comments`、`/admin/comment/delete`
+- `/admin/reports`、`/admin/report/process`
+- `/admin/claims`、`/admin/claim/review`
+- `/admin/matches`、`/admin/match/generate`、`/admin/match/confirm`、`/admin/match/reject`
+- `/admin/ai-suggestions`、`/admin/ai/suggestion/review`、`/admin/ai-logs`
+- `/admin/operation-logs`、`/admin/statistics?range=7|30`
+
+AI 异步接口：
+
+- `/ai/preview`：发布前分类、关键词和完整性预览。
+- `/ai/analyze-item`：管理员生成物品分类正式建议。
+- `/ai/match`：规则候选前筛后由模型排序和解释。
+- `/ai/claim-risk`：认领冒领风险辅助评估。
+- `/ai/comment-risk`：留言内容辅助检测。
+- `/ai/recommendations`：根据浏览与收藏生成推荐。
+- `/api/csrf`：获取当前会话 CSRF Token。
+
+普通表单提交采用请求转发/重定向；设置 `X-Requested-With: XMLHttpRequest` 后，同一业务接口返回统一 JSON。所有修改请求必须通过参数 `_csrf` 或请求头 `X-CSRF-Token` 提交令牌。
+
+### 5.4 事务与安全边界
+
+- 发布、审核、认领处理、匹配确认和 AI 正式建议采纳均在 Service 层开启 JDBC 事务。
+- Servlet 不直接访问数据库，DAO 不决定业务权限；JSP 阶段不得编写 SQL。
+- AI 调用不进入核心写事务；失败自动生成规则结果或 `rule-fallback` 建议，并写入 `ai_call_log`。
+- 分类、关键词和匹配建议状态为 `pending`，管理员采纳后才修改正式字段或匹配记录；其他辅助信息状态为 `informational`。
+- 密码使用 BCrypt；Session 登录后重建 ID；Session 仅保存用户 ID、用户名、角色与 CSRF 等必要状态。
+- 图片按日期目录保存，UUID 重命名，校验扩展名、MIME、文件头、解码结果、尺寸、数量和大小；读取通过受控 `/media/{imageId}` 流式返回。
+- 上传目录必须位于 Web 根目录之外并禁止执行权限。
+
+## 6. 构建与测试
+
+环境要求：JDK 8、Maven 3.6、MySQL 8。
+
+```powershell
+mvn test
+mvn package
+```
+
+生成文件：`target/lost-found.war`，部署上下文为 `/lost-found`。
+
+集成测试通过以下环境变量连接固定开发库；未配置时相关测试自动跳过。测试记录测试前最大主键，结束后仅删除本次新增数据：
+
+```powershell
+$env:LOST_FOUND_DB_URL = 'jdbc:mysql://<host>:3306/lost_found?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true'
+$env:LOST_FOUND_DB_USER = '<user>'
+$env:LOST_FOUND_DB_PASSWORD = '<password>'
+mvn test
+```
+
+测试覆盖：
+
+- BCrypt、参数校验、JSON 解析、六维规则评分和 AI 规则降级。
+- OpenAI 兼容 HTTP 请求、鉴权头、响应解析、超时节点和重试。
+- CSRF 校验、匿名认证跳转和管理员权限边界。
+- 真实 MySQL 的注册登录、发布审核、图片读写、搜索、收藏、留言、举报、匹配、认领交接、AI 失败降级、密码重置、强制改密和统计。
+- 使用嵌入式 Tomcat 9 执行 `/health`、`/api/csrf`、注册登录、AI 预览、401/403 和 CSRF 拒绝的真实 HTTP 验证。
+
+## 7. 当前阶段交付状态
+
+- 已完成：阶段 1 数据模型与迁移；阶段 2 后端接口、规则匹配、AI 接口封装与规则降级。
+- 当前状态：后端接口测试与 WAR 打包通过，未进行远程部署。
+- 下一阶段：经确认后进入前端页面，实现 `WEB-INF/jsp` 下的用户端与后台响应式页面；本轮不提前开发 JSP。
