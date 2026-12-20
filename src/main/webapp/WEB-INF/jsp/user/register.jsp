@@ -2,6 +2,7 @@
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <c:set var="pageTitle" value="注册账号"/>
 <%@ include file="/WEB-INF/jsp/common/header.jspf" %>
+<main class="container py-4 py-lg-5">
 <div class="row justify-content-center"><div class="col-lg-8"><div class="panel-card">
   <h1 class="h3 fw-bold mb-1">创建账号</h1><p class="text-secondary small mb-4">用户名用于登录，昵称用于展示；邮箱和手机号选填。</p>
   <form action="${ctx}/user/register" method="post" data-ajax="true" data-success-redirect="${ctx}/user/login">
@@ -18,4 +19,5 @@
   </form>
   <p class="text-center small mt-3 mb-0">已有账号？<a href="${ctx}/user/login">返回登录</a></p>
 </div></div></div>
+</main>
 <%@ include file="/WEB-INF/jsp/common/footer.jspf" %>

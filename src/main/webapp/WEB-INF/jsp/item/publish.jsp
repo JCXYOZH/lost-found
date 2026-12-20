@@ -2,6 +2,7 @@
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <c:set var="editing" value="${not empty param.itemId}"/><c:set var="pageTitle" value="${editing ? '编辑待审核信息' : '发布信息'}"/>
 <%@ include file="/WEB-INF/jsp/common/header.jspf" %>
+<main class="container py-4 py-lg-5">
 <div class="page-heading"><div><h1>${editing ? '编辑失物或拾物' : '发布失物或拾物'}</h1><p class="text-secondary mb-0">${editing ? '修改后重新进入待审核状态；为保护已审核内容，请在当前页重新核对并填写完整信息。' : '提交后进入待审核状态，管理员审核通过后公开展示。'}</p></div><a class="btn btn-outline-secondary" href="${ctx}/personal/posts">我的发布</a></div>
 <div class="row g-4"><div class="col-xl-8"><div class="panel-card">
 <form id="publishForm" action="${ctx}/item/publish" method="post" enctype="multipart/form-data" data-ajax="true" data-success-redirect="${ctx}/personal/posts">
@@ -23,4 +24,5 @@
 </form>
 </div></div>
 <div class="col-xl-4"><div class="panel-card mb-4"><h2 class="h5">发布建议</h2><ul class="small text-secondary mb-0 ps-3"><li>时间越准确，规则匹配越可靠。</li><li>描述显著划痕、配件或特殊标记，便于认领核验。</li><li>不要在描述中公开证件号码、验证码等敏感信息。</li><li>图片和文字将经过安全检查并进入审核。</li></ul></div><div class="panel-card"><h2 class="h5">AI 建议结果</h2><div id="aiOutput" class="ai-output small text-secondary">点击“AI 辅助检查”生成分类、关键词和缺失字段提示。断开 AI 时自动使用规则结果。</div></div></div></div>
+</main>
 <%@ include file="/WEB-INF/jsp/common/footer.jspf" %>

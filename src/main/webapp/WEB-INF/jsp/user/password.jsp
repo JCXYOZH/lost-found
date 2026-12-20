@@ -2,6 +2,7 @@
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <c:set var="pageTitle" value="修改密码"/>
 <%@ include file="/WEB-INF/jsp/common/header.jspf" %>
+<main class="container py-4 py-lg-5">
 <div class="row justify-content-center"><div class="col-md-8 col-lg-6"><div class="panel-card">
   <h1 class="h3 fw-bold mb-1">修改密码</h1><p class="text-secondary small mb-4">首次使用管理员或重置的一次性密码时，必须先完成修改。</p>
   <form action="${ctx}/user/password/update" method="post" data-ajax="true" data-success-redirect="${ctx}/home">
@@ -12,4 +13,5 @@
     <button class="btn btn-primary w-100" type="submit">更新密码</button>
   </form>
 </div></div></div>
+</main>
 <%@ include file="/WEB-INF/jsp/common/footer.jspf" %>

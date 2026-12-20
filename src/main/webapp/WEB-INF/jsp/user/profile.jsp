@@ -2,6 +2,7 @@
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <c:set var="pageTitle" value="修改资料"/>
 <%@ include file="/WEB-INF/jsp/common/header.jspf" %>
+<main class="container py-4 py-lg-5">
 <div class="row justify-content-center"><div class="col-lg-8"><div class="panel-card">
   <div class="page-heading"><div><h1 class="h3">修改个人资料</h1><p class="text-secondary mb-0">用户名：<c:out value="${user.username}"/></p></div><a class="btn btn-outline-secondary" href="${ctx}/personal">返回个人中心</a></div>
   <form action="${ctx}/user/profile/update" method="post" data-ajax="true" data-success-redirect="${ctx}/user/profile">
@@ -11,4 +12,5 @@
     <button class="btn btn-primary mt-4" type="submit">保存资料</button>
   </form>
 </div></div></div>
+</main>
 <%@ include file="/WEB-INF/jsp/common/footer.jspf" %>

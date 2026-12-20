@@ -2,6 +2,7 @@
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <c:set var="pageTitle" value="首页"/>
 <%@ include file="/WEB-INF/jsp/common/header.jspf" %>
+<main class="container py-4 py-lg-5">
 <section class="card hero-card mb-4">
   <div class="card-body p-4 p-lg-5">
     <div class="row align-items-center g-4">
@@ -31,4 +32,5 @@
   <div class="col-md-4"><div class="card feature-card"><div class="card-body"><div class="fs-2 mb-2">🧭</div><h2 class="h5">检索与匹配</h2><p class="text-secondary small mb-3">按类型、分类、地点、时间筛选；规则引擎从六个维度形成候选，AI 提供排序与解释建议。</p><a href="${ctx}/item/list" class="stretched-link text-decoration-none">查看列表</a></div></div></div>
   <div class="col-md-4"><div class="card feature-card"><div class="card-body"><div class="fs-2 mb-2">🛡️</div><h2 class="h5">审核与留痕</h2><p class="text-secondary small mb-3">发布信息经管理员审核；认领通过平台申请，高风险提示、审核结果和关键操作均可追溯。</p><a href="${ctx}/notice/list" class="stretched-link text-decoration-none">查看公告</a></div></div></div>
 </div>
+</main>
 <%@ include file="/WEB-INF/jsp/common/footer.jspf" %>

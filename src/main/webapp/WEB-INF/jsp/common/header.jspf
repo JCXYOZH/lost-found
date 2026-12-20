@@ -2,6 +2,8 @@
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
 <c:set var="ctx" value="${pageContext.request.contextPath}"/>
+<c:set var="navigationPath" value="${fn:substringAfter(pageContext.request.requestURI, ctx)}"/>
+<c:set var="isAdminPage" value="${fn:startsWith(navigationPath, '/admin/')}"/>
 <!doctype html>
 <html lang="zh-CN">
 <head>
@@ -80,5 +82,3 @@
         </div>
     </div>
 </nav>
-<main class="py-4 py-lg-5">
-<div class="container">

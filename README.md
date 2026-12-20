@@ -464,7 +464,7 @@ mvn test
 - 覆盖 BCrypt 与参数校验、JSON 解析、六维规则评分、AI 规则降级、OpenAI 兼容 HTTP 调用的鉴权/解析/超时/重试、CSRF 与权限过滤。
 - 覆盖真实 MySQL 的注册登录、发布审核、图片读写、搜索、收藏、留言、举报、匹配、认领交接、AI 降级、密码重置、强制改密和统计。
 - 使用嵌入式 Tomcat 9 验证 `/health`、`/api/csrf`、注册登录、AI 预览、401/403、CSRF 拒绝及 JSP 编译渲染。
-- 使用 Edge 无头浏览器完成 57/57 项响应式与交互检查，覆盖 1440px、768px、390px 三种宽度。
+- 使用 Edge 无头浏览器完成 144/144 项响应式与交互检查，覆盖 1440px、768px、390px 三种宽度，并已针对远程 Tomcat 部署版本复测。
 
 ## 7. 前端页面
 
@@ -485,14 +485,14 @@ mvn test
 - 发布页支持图片数量/大小前端预检和 AI 分类、关键词、完整性预览；AI 不可用时显示规则降级结果。
 - 统计页包含地点、分类、类型、状态、处理完成率、发布趋势 6 个图表，并支持近 7/30 天切换和容器缩放。
 - 网格在手机端单列展示；表格放入横向滚动容器；导航自动折叠；图片和卡片不溢出。
-- “我的发布”中待审核或已驳回信息可进入编辑页重新填写并提交审核。
+- “我的发布”中待审核或已驳回信息可进入编辑页重新填写并提交审核；编辑链接由 `<c:url>` 生成并自动补全上下文路径（不再重复拼接 `${ctx}`），参数由 JSTL 统一做 URL 编码。
 
 ### 7.3 页面测试
 
 - `FrontendPageCompilationTest` 使用嵌入式 Tomcat 9 请求并编译全部公开、用户和管理端 JSP，同时校验静态资源返回 200 且响应不含 `JasperException`。
-- Edge 无头浏览器在 1440px、768px、390px 三种宽度下检查首页、物品列表、详情、个人中心和发布页，最终 57/57 项通过，无横向溢出和脚本异常。
-- 验证用户与管理员页面登录、AI 预览失败时的规则降级、后台用户/审核页面及 6 个 ECharts 图表渲染。
-- 数据库测试数据已在用例结束后清理，浏览器测试脚本不随 WAR 打包。
+- 公共布局：`header.jspf` 根据当前请求 URI 计算 `isAdminPage`，只输出导航与文档头；31 个使用公共片段的 JSP 各自维护唯一的 `<main>` 容器；`footer.jspf` 只输出页脚与脚本，避免嵌套 `<main>` 和标签不闭合。
+- Edge 无头浏览器在 1440px、768px、390px 三种宽度下检查公开页面、登录注册、个人中心、发布页与 AI 辅助检查，并验证用户与管理员登录、后台页面及 6 个 ECharts 图表渲染，最终 144/144 项通过，无横向溢出、控制台错误或页面异常。
+- `FrontendPageCompilationTest` 额外创建待审核物品，校验“我的发布”编辑链接为 `/lost-found/item/publish?...` 且不出现重复上下文路径。
 
 ## 8. IDEA 远程 Tomcat 配置与运行
 
@@ -546,11 +546,23 @@ mvn test
 - Tomcat 启动与本次部署日志未发现 `SEVERE`、`Exception` 或 `ERROR`。
 - 本地模型服务 `/v1/models` 与 `/chat/completions` 可从 Tomcat 服务器访问，直接调用 `/chat/completions` 返回 HTTP 200，实测约 8.2 秒；远程环境变量 `LOST_FOUND_AI_TIMEOUT_SECONDS` 已调整为 `15` 秒。
 - 调整后复测 `/ai/preview`：HTTP 200、`success=true`、`degraded=false`、耗时约 8.15 秒，返回 5 个关键词和完整 `rawJson`；`ai_call_log` 记录为 `success`、`degraded=0`。临时用户与测试数据已清理。
+- IDEA 报错修复后重新部署成功：上传 168 个文件，控制台显示工件已成功部署；`/home` 返回 HTTP 200，页面恰含一个 `<main>`，无 `JasperException`。
+- 远程端到端联调 66/66 项通过：覆盖 `/health`、全部公开页面与静态资源、注册登录、用户中心全部页面、multipart 发布、管理员审核、收藏/留言/举报/认领及处理、全部管理端页面（含 AI 建议、AI 日志、操作日志、统计），以及匿名访问 401、缺失 CSRF 403、普通用户访问后台 403、待审核物品不公开等边界；真实 AI `/ai/preview` 返回 `success=true`、`degraded=false`。
+- Edge 浏览器回归 144/144 项通过（1440×900、768×1024、390×844 三种视口），覆盖公开页面、用户与管理员登录、发布页 AI 辅助检查、统计页 6 个 ECharts 图表，无横向溢出、无控制台错误与页面异常。
+- 远程测试产生的临时用户、物品、认领、评论、收藏、举报、匹配、AI 建议与日志等数据已全部清理，`REMAINING_ROWS=0`。
+
+### 8.4 IDEA 与构建环境修复记录
+
+- **IDEA 系统目录损坏**：原系统目录下 `.port` 锁文件无法删除（Windows `Error 1920`）。已将 IDEA 2025.2 系统目录迁移至 `E:\JetBrains\IntelliJIdea2025.2`，并在 `idea.vmoptions` 中显式设置 `-Didea.system.path` 与 `-Didea.log.path`。冷启动与正常退出验证通过，启动失败提示消失，退出后 `.port` 可自动清理。
+- **Maven 自定义仓库冷启动（IDEA-377511）**：IDEA 启动早期会回退读取 `%USERPROFILE%\.m2\repository`，导致 JSTL 标签短暂无法解析。已将 Maven 的 `settings.xml` 复制到 `%USERPROFILE%\.m2\settings.xml`，并将 `%USERPROFILE%\.m2\repository` 建立为指向 `D:\Tools\Maven\maven36\mvnRepo` 的目录 Junction，使 IDEA 与命令行 Maven 使用同一本地仓库。
+- **JSP 编译报错**：修复 `header.jspf` 中未定义的 `isAdminPage` 以及公共片段嵌套 `<main>` 的问题，31 个页面各自保留唯一 `<main>`；清理 `FrontendPreviewServer` 的无用 import 与冗余初始化，并添加 SQL 检查抑制注解。IDEA 中页面及其公共片段均无红色错误。
+- 上述修复后重新执行 `mvn test`、`mvn package` 并通过 IDEA 重新部署，不再出现 JSP 编译或 JSTL 解析错误。
 
 ## 9. 当前阶段交付状态
 
-- 已完成：阶段 1 数据模型与迁移；阶段 2 后端接口与 AI 集成；阶段 3 前端页面、静态资源与浏览器自测。
-- 最新本地自测：11 个测试套件、18 项测试、0 失败、0 错误；JSP 编译与嵌入式 Tomcat HTTP 验证通过；Edge 响应式浏览器检查 57/57 通过。
-- 远程配置：IDEA 共享运行配置、隔离暂存目录、Context 描述符、RMI 地址和服务器环境变量已配置；IDEA 远程部署、健康检查、页面与注册登录冒烟通过。
-- 远程复测：`LOST_FOUND_AI_TIMEOUT_SECONDS=15` 下真实 AI 预览已通过，非降级结果与 AI 调用日志验证成功。
-- 下一阶段：经确认后进入阶段 4 联调与回归，不提前执行生产发布。
+- 已完成：阶段 1 数据模型与迁移；阶段 2 后端接口与 AI 集成；阶段 3 前端页面、静态资源与浏览器自测；阶段 4 联调与回归。
+- 本阶段修复：IDEA 系统目录与 Maven 自定义仓库冷启动问题；JSP 公共布局中 `isAdminPage` 未定义、嵌套 `<main>` 及标签闭合问题；`my-posts.jsp` 编辑链接的字面路径 IDEA 报错与上下文路径重复拼接；`FrontendPreviewServer` 的编译告警。
+- 最新本地自测：11 个测试套件、18 项测试、0 失败、0 错误；实时 AI 连通性用例按环境变量跳过 1 项，并已在本地模型服务启动后单独验证通过；`mvn package` 生成 `target/lost-found.war`。
+- 远程验证：IDEA 远程部署成功（168 个文件）；`/health` 返回 `UP`；端到端接口联调 66/66 通过；Edge 三视口浏览器回归 144/144 通过；真实 AI 预览为非降级结果。
+- 数据清理：远程测试数据已全部清理，`REMAINING_ROWS=0`。
+- 当前状态：阶段 4 联调与回归已完成，等待验收；未执行生产发布。

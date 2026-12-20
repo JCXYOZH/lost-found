@@ -3,6 +3,7 @@
 <%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
 <c:set var="pageTitle" value="智能搜索"/>
 <%@ include file="/WEB-INF/jsp/common/header.jspf" %>
+<main class="container py-4 py-lg-5">
 <div class="page-heading"><div><h1>智能搜索</h1><p class="text-secondary mb-0">组合时间、地点和物品特征，缩小候选范围</p></div></div>
 <div class="panel-card mb-4"><form action="${ctx}/item/search" method="get" class="row g-3">
   <div class="col-md-6 col-lg-4"><label class="form-label" for="keyword">关键词</label><input class="form-control" id="keyword" name="keyword" value="<c:out value='${search.keyword}'/>" placeholder="例如：黑色耳机、图书馆"></div>
@@ -16,4 +17,5 @@
 <div class="d-flex justify-content-between align-items-center mb-3"><span class="text-secondary">搜索结果 ${page.total} 条</span><div class="btn-group btn-group-sm" aria-label="每页数量"><c:set var="baseParams" value="keyword=${fn:escapeXml(search.keyword)}&itemType=${search.itemType}&categoryId=${search.categoryId}&locationId=${search.locationId}"/><a class="btn btn-outline-primary ${page.pageSize == 10 ? 'active' : ''}" href="${ctx}/item/search?${baseParams}&page=1&pageSize=10">10</a><a class="btn btn-outline-primary ${page.pageSize == 20 ? 'active' : ''}" href="${ctx}/item/search?${baseParams}&page=1&pageSize=20">20</a><a class="btn btn-outline-primary ${page.pageSize == 50 ? 'active' : ''}" href="${ctx}/item/search?${baseParams}&page=1&pageSize=50">50</a></div></div>
 <c:choose><c:when test="${empty page.items}"><div class="panel-card empty-state"><span class="emoji">🧭</span><p>暂无匹配结果，可尝试减少筛选条件</p></div></c:when><c:otherwise><div class="row g-4"><c:forEach items="${page.items}" var="it"><div class="col-md-6 col-xl-4"><article class="card item-card h-100"><div class="cover-placeholder">${it.itemType eq 'LOST' ? '🔎' : '🎒'}</div><div class="card-body d-flex flex-column"><div class="d-flex justify-content-between gap-2 mb-2"><span class="badge ${it.itemType eq 'LOST' ? 'text-bg-danger' : 'text-bg-success'}">${it.itemType eq 'LOST' ? '失物' : '拾物'}</span><span class="badge text-bg-light border"><c:out value="${it.categoryName}"/></span></div><h2 class="h5"><a class="text-decoration-none" href="${ctx}/item/detail?id=${it.id}"><c:out value="${it.title}"/></a></h2><p class="small text-secondary text-clamp-2"><c:out value="${it.summary}"/></p><div class="small text-secondary mt-auto"><div>📍 <c:out value="${it.locationName}"/></div><div>🕒 ${fn:replace(it.eventTime, 'T', ' ')}</div></div><a class="btn btn-outline-primary w-100 mt-3" href="${ctx}/item/detail?id=${it.id}">查看详情</a></div></article></div></c:forEach></div></c:otherwise></c:choose>
 <%@ include file="/WEB-INF/jsp/common/pagination.jspf" %>
+</main>
 <%@ include file="/WEB-INF/jsp/common/footer.jspf" %>

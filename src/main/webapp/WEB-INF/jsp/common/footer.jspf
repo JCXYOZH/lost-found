@@ -1,6 +1,4 @@
 <%@ page pageEncoding="UTF-8" %>
-</div>
-</main>
 <footer class="app-footer py-4 mt-auto">
     <div class="container d-flex flex-column flex-md-row justify-content-between gap-2 small text-secondary">
         <span>拾光 · 校园失物招领与智能匹配平台</span>
