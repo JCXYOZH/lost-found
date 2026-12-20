@@ -458,9 +458,9 @@ mvn test
 
 真实 AI 连通性测试另由 `LOST_FOUND_REAL_AI_URL`、`LOST_FOUND_REAL_AI_KEY`、`LOST_FOUND_REAL_AI_MODEL` 控制，未设置时自动跳过。
 
-当前测试基线（11 个测试套件）：
+当前测试基线（12 个测试套件）：
 
-- `mvn package`：18 项测试，0 失败、0 错误；实时 AI 连通性用例按环境变量跳过 1 项，并已在本地模型服务启动后单独验证通过。
+- `mvn package`：19 项测试，0 失败、0 错误；实时 AI 连通性用例按环境变量跳过 1 项，并已在本地模型服务启动后单独验证通过。
 - 覆盖 BCrypt 与参数校验、JSON 解析、六维规则评分、AI 规则降级、OpenAI 兼容 HTTP 调用的鉴权/解析/超时/重试、CSRF 与权限过滤。
 - 覆盖真实 MySQL 的注册登录、发布审核、图片读写、搜索、收藏、留言、举报、匹配、认领交接、AI 降级、密码重置、强制改密和统计。
 - 使用嵌入式 Tomcat 9 验证 `/health`、`/api/csrf`、注册登录、AI 预览、401/403、CSRF 拒绝及 JSP 编译渲染。
@@ -492,7 +492,7 @@ mvn test
 - `FrontendPageCompilationTest` 使用嵌入式 Tomcat 9 请求并编译全部公开、用户和管理端 JSP，同时校验静态资源返回 200 且响应不含 `JasperException`。
 - 公共布局：`header.jspf` 根据当前请求 URI 计算 `isAdminPage`，只输出导航与文档头；31 个使用公共片段的 JSP 各自维护唯一的 `<main>` 容器；`footer.jspf` 只输出页脚与脚本，避免嵌套 `<main>` 和标签不闭合。
 - Edge 无头浏览器在 1440px、768px、390px 三种宽度下检查公开页面、登录注册、个人中心、发布页与 AI 辅助检查，并验证用户与管理员登录、后台页面及 6 个 ECharts 图表渲染，最终 144/144 项通过，无横向溢出、控制台错误或页面异常。
-- `FrontendPageCompilationTest` 额外创建待审核物品，校验“我的发布”编辑链接为 `/lost-found/item/publish?...` 且不出现重复上下文路径。
+- `FrontendPageCompilationTest` 额外创建待审核物品，校验“我的发布”编辑链接为 `/lost-found/item/publish?...` 且不出现重复上下文路径；同时覆盖所有者查看待审核详情、联系方式不掩码、游客 404 及本人查看不写入浏览历史。
 
 ## 8. IDEA 远程 Tomcat 配置与运行
 
@@ -561,8 +561,8 @@ mvn test
 ## 9. 当前阶段交付状态
 
 - 已完成：阶段 1 数据模型与迁移；阶段 2 后端接口与 AI 集成；阶段 3 前端页面、静态资源与浏览器自测；阶段 4 联调与回归。
-- 本阶段修复：IDEA 系统目录与 Maven 自定义仓库冷启动问题；JSP 公共布局中 `isAdminPage` 未定义、嵌套 `<main>` 及标签闭合问题；`my-posts.jsp` 编辑链接的字面路径 IDEA 报错与上下文路径重复拼接；`FrontendPreviewServer` 的编译告警。
-- 最新本地自测：11 个测试套件、18 项测试、0 失败、0 错误；实时 AI 连通性用例按环境变量跳过 1 项，并已在本地模型服务启动后单独验证通过；`mvn package` 生成 `target/lost-found.war`。
+- 本阶段修复：IDEA 系统目录与 Maven 自定义仓库冷启动问题；JSP 公共布局中 `isAdminPage` 未定义、嵌套 `<main>` 及标签闭合问题；`my-posts.jsp` 编辑链接的字面路径 IDEA 报错与上下文路径重复拼接；ID > 127 时 `Long` 引用比较导致的所有者权限、浏览历史与 AI 推荐重排缺陷；`FrontendPreviewServer` 的编译告警。
+- 最新本地自测：12 个测试套件、19 项测试、0 失败、0 错误；实时 AI 连通性用例按环境变量跳过 1 项，并已在本地模型服务启动后单独验证通过；`mvn package` 生成 `target/lost-found.war`。
 - 远程验证：IDEA 远程部署成功（168 个文件）；`/health` 返回 `UP`；端到端接口联调 66/66 通过；Edge 三视口浏览器回归 144/144 通过；真实 AI 预览为非降级结果。
 - 数据清理：远程测试数据已全部清理，`REMAINING_ROWS=0`。
 - 当前状态：阶段 4 联调与回归已完成，等待验收；未执行生产发布。

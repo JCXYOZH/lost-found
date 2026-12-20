@@ -75,13 +75,13 @@ public class ItemService {
             vo.setCategoryName(category == null ? null : category.getName());
             vo.setLocationName(location == null ? null : location.getName());
             vo.setPublisherNickname(publisher == null ? "用户" : publisher.getNickname());
-            boolean privileged = (viewerId != null && (viewerId == item.getUserId() || Constants.ROLE_ADMIN.equals(viewerRole)));
+            boolean privileged = (viewerId != null && (Objects.equals(viewerId, item.getUserId()) || Constants.ROLE_ADMIN.equals(viewerRole)));
             vo.setMaskedContact(privileged ? item.getContactInfo() : maskContact(item.getContactInfo()));
             vo.setImages(imageDao.listByItem(connection, itemId));
             vo.setComments(commentDao.listVisibleByItem(connection, itemId, 0, 50));
             vo.setFavorited(viewerId != null && favoriteDao.exists(connection, viewerId, itemId));
             vo.setConfirmedMatches(itemDao.findConfirmedMatches(connection, itemId));
-            if (viewerId != null && viewerId != item.getUserId()) {
+            if (viewerId != null && !Objects.equals(viewerId, item.getUserId())) {
                 browseDao.record(connection, viewerId, itemId);
             }
             return vo;
@@ -90,7 +90,7 @@ public class ItemService {
 
     private boolean canView(Item item, Long viewerId, String viewerRole) {
         if (Constants.ROLE_ADMIN.equals(viewerRole)) return true;
-        if (viewerId != null && viewerId == item.getUserId()) return true;
+        if (viewerId != null && Objects.equals(viewerId, item.getUserId())) return true;
         return !Constants.ITEM_PENDING.equals(item.getStatus()) && !Constants.ITEM_REJECTED.equals(item.getStatus());
     }
 

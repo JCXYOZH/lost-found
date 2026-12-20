@@ -54,12 +54,20 @@ public class AiService {
         for(MatchRecord m:records){Item partner=partnerItems.get(m.getId());context.append("matchRecordId=").append(m.getId()).append(",itemId=").append(partner.getId()).append(",规则分=").append(m.getMatchScore()).append(",标题=").append(AiContextSanitizer.sanitize(partner.getTitle(),80)).append(",描述=").append(AiContextSanitizer.sanitize(partner.getDescription(),180)).append("；");}
         CallOutcome call=call(adminId,"MATCH_RECOMMENDATION",context.toString());AiResultVO result=null;if(call.success){try{result=parser.parse(call.content,"MATCH_RECOMMENDATION",client.getModelName());}catch(Exception ignored){}}
         MatchRecord top=records.get(0);List<Long> orderedMatches=new ArrayList<>();
-        if(result!=null){for(Long recommendedItemId:result.getRecommendedItemIds()){for(MatchRecord m:records){Item partner=partnerItems.get(m.getId());if(partner!=null&&partner.getId()==recommendedItemId&&!orderedMatches.contains(m.getId())){orderedMatches.add(m.getId());if(top==records.get(0)||!orderedMatches.contains(top.getId()))top=m;}}}}
+        if(result!=null){for(Long recommendedItemId:result.getRecommendedItemIds()){MatchRecord matched=findRecommendedMatch(records,partnerItems,recommendedItemId,orderedMatches);if(matched!=null){orderedMatches.add(matched.getId());if(top==records.get(0)||!orderedMatches.contains(top.getId()))top=matched;}}}
         if(orderedMatches.isEmpty()||result==null){result=new AiResultVO();result.setScenario("MATCH_RECOMMENDATION");result.setModelName("rule-fallback");result.setDegraded(true);result.setMatchScore(top.getMatchScore());result.setMatchReason(top.getMatchReason());for(MatchRecord m:records)orderedMatches.add(m.getId());top=records.get(0);}else{orderedMatches.remove(top.getId());orderedMatches.add(0,top.getId());result.setMatchScore(top.getMatchScore());if(result.getMatchReason()==null||result.getMatchReason().trim().isEmpty())result.setMatchReason("AI 对规则候选进行了语义排序");}
         result.setRecommendedItemIds(orderedMatches);
         final MatchRecord selected=top;final AiResultVO finalResult=result;
         tx.transaction(c->{AiSuggestion s=new AiSuggestion();s.setScenario("MATCH_RECOMMENDATION");s.setTargetType("MATCH");s.setTargetId(selected.getId());s.setMatchScore(finalResult.getMatchScore());s.setMatchReason(truncate(finalResult.getMatchReason(),2000));s.setRecommendations(JsonUtil.toJson(orderedMatches));s.setStatus(Constants.AI_PENDING);s.setModelName(finalResult.getDegraded()?"rule-fallback":client.getModelName());s.setDegraded(finalResult.getDegraded());suggestionDao.insert(c,s);logs.record(c,adminId,"AI_MATCH_RECOMMENDATION","ITEM",itemId,uri,ip,"success",OperationLogService.detail("degraded",finalResult.getDegraded(),"candidates",orderedMatches.size()));return null;});
         return result;
+    }
+
+    static MatchRecord findRecommendedMatch(List<MatchRecord> records,Map<Long,Item> partnerItems,Long recommendedItemId,List<Long> orderedMatches){
+        for(MatchRecord m:records){
+            Item partner=partnerItems.get(m.getId());
+            if(partner!=null&&Objects.equals(partner.getId(),recommendedItemId)&&!orderedMatches.contains(m.getId()))return m;
+        }
+        return null;
     }
 
     public ClaimRiskVO assessClaim(long adminId,long claimId,String uri,String ip){
