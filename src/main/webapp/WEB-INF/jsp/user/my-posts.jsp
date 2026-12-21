@@ -10,7 +10,7 @@
 <div class="panel-card">
 <c:choose><c:when test="${empty page.items}"><div class="empty-state"><span class="emoji">📭</span><p>还没有发布记录</p><a class="btn btn-primary btn-sm" href="${ctx}/item/publish">发布第一条</a></div></c:when><c:otherwise>
 <div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead><tr><th>物品</th><th>类型</th><th>时间地点</th><th>状态</th><th class="text-end">操作</th></tr></thead><tbody>
-<c:forEach items="${page.items}" var="it"><c:url var="editUrl" value="${publishPath}"><c:param name="itemId" value="${it.id}"/><c:param name="itemType" value="${it.itemType}"/><c:param name="categoryName" value="${it.categoryName}"/><c:param name="locationName" value="${it.locationName}"/><c:param name="locationDetail" value="${it.locationDetail}"/><c:param name="eventTime" value="${fn:substring(it.eventTime, 0, 16)}"/><c:param name="title" value="${it.title}"/></c:url><tr>
+<c:forEach items="${page.items}" var="it"><c:url var="editUrl" value="${publishPath}"><c:param name="itemId" value="${it.id}"/></c:url><tr>
 <td><a class="fw-semibold text-decoration-none" href="${ctx}/item/detail?id=${it.id}"><c:out value="${it.title}"/></a><div class="small text-secondary text-clamp-2"><c:out value="${it.summary}"/></div></td>
 <td><span class="badge ${it.itemType eq 'LOST' ? 'text-bg-danger' : 'text-bg-success'}">${it.itemType eq 'LOST' ? '失物' : '拾物'}</span></td>
 <td class="small"><div><c:out value="${it.locationName}"/></div><div class="text-secondary">${fn:replace(it.eventTime, 'T', ' ')}</div></td>

@@ -11,28 +11,34 @@ import com.lzh.vo.AiResultVO;
 import com.lzh.vo.ClaimRiskVO;
 
 import java.math.BigDecimal;
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.util.*;
 
 public class AiService {
     private final TransactionManager tx; private final AiClient client; private final AiPromptBuilder prompts=new AiPromptBuilder(); private final AiResponseParser parser=new AiResponseParser(); private final AiFallbackHandler fallback;
-    private final AiCallLogDao callDao=new AiCallLogDao(); private final AiSuggestionDao suggestionDao=new AiSuggestionDao(); private final ItemDao itemDao=new ItemDao(); private final ClaimDao claimDao=new ClaimDao(); private final CommentDao commentDao=new CommentDao(); private final MatchDao matchDao=new MatchDao(); private final OperationLogService logs; private final RuleMatchService ruleMatch;
+    private final AiCallLogDao callDao=new AiCallLogDao(); private final AiSuggestionDao suggestionDao=new AiSuggestionDao(); private final ItemDao itemDao=new ItemDao(); private final ClaimDao claimDao=new ClaimDao(); private final CommentDao commentDao=new CommentDao(); private final MatchDao matchDao=new MatchDao(); private final OperationLogService logs; private final RuleMatchService ruleMatch; private final CategoryDao categoryDao=new CategoryDao(); private final LocationDao locationDao=new LocationDao();
     public AiService(TransactionManager tx,AiClient client,AiFallbackHandler fallback,OperationLogService logs,RuleMatchService ruleMatch){this.tx=tx;this.client=client;this.fallback=fallback;this.logs=logs;this.ruleMatch=ruleMatch;}
 
     public AiResultVO previewItem(Long userId,ItemPublishDTO dto){
-        String context=AiContextSanitizer.sanitize("物品类型="+dto.getItemType()+"；标题="+safe(dto.getTitle())+"；描述="+safe(dto.getDescription())+"；颜色="+safe(dto.getColor())+"；品牌="+safe(dto.getBrand())+"；时间="+dto.getEventTime(),4000);
+        String context=tx.read(c->previewContext(c,dto));
         CallOutcome call=call(userId,"ITEM_CLASSIFICATION",context);
-        if(call.success){try{return parser.parse(call.content,"ITEM_CLASSIFICATION",client.getModelName());}catch(Exception ignored){}}
-        AiResultVO result=fallback.completeness(dto);result.setScenario("ITEM_CLASSIFICATION");result.setRiskReason(call.error);return result;
+        AiResultVO result=null;
+        if(call.success){try{result=refineClassification(parser.parse(call.content,"ITEM_CLASSIFICATION",client.getModelName()),dto);}catch(Exception ignored){}}
+        if(result==null){result=fallback.completeness(dto);result.setScenario("ITEM_CLASSIFICATION");result.setRiskReason(call.error);result=refineClassification(result,dto);}
+        return result;
     }
 
     public AiResultVO analyzeItem(long userId,long itemId,String uri,String ip){
-        Item item=tx.read(c->{Item i=itemDao.findById(c,itemId,false);if(i==null)throw new ServiceException(404,"NOT_FOUND","物品不存在");return i;});
-        String context=itemContext(item);CallOutcome call=call(userId,"ITEM_CLASSIFICATION",context);
-        AiResultVO result=null;if(call.success){try{result=parser.parse(call.content,"ITEM_CLASSIFICATION",client.getModelName());}catch(Exception ignored){}}
-        if(result==null){result=fallback.completeness(toDto(item));result.setScenario("ITEM_CLASSIFICATION");result.setRiskReason(call.error);}
+        final Item[] holder={null};final String[] ctx={null};
+        tx.read(c->{Item i=itemDao.findById(c,itemId,false);if(i==null)throw new ServiceException(404,"NOT_FOUND","物品不存在");holder[0]=i;ctx[0]=classificationContext(c,i);return null;});
+        CallOutcome call=call(userId,"ITEM_CLASSIFICATION",ctx[0]);
+        ItemPublishDTO dto=toDto(holder[0]);
+        AiResultVO result=null;if(call.success){try{result=refineClassification(parser.parse(call.content,"ITEM_CLASSIFICATION",client.getModelName()),dto);}catch(Exception ignored){}}
+        if(result==null){result=fallback.completeness(dto);result.setScenario("ITEM_CLASSIFICATION");result.setRiskReason(call.error);result=refineClassification(result,dto);}
         final AiResultVO finalResult=result;
         tx.transaction(c->{
-            if(call.success&&(finalResult.getCategoryId()!=null||!finalResult.getKeywords().isEmpty())){
+            if(!finalResult.getDegraded()&&(finalResult.getCategoryId()!=null||!finalResult.getKeywords().isEmpty())){
                 AiSuggestion s=new AiSuggestion();s.setScenario("ITEM_CLASSIFICATION");s.setTargetType("ITEM");s.setTargetId(itemId);
                 Map<String,Object> category=new LinkedHashMap<>();category.put("categoryId",finalResult.getCategoryId());category.put("categoryName",finalResult.getCategorySuggestion());
                 s.setCategorySuggestions(JsonUtil.toJson(Collections.singletonList(category)));s.setKeywords(JsonUtil.toJson(finalResult.getKeywords()));
@@ -116,9 +122,107 @@ public class AiService {
     private void applyClassification(java.sql.Connection c,AiSuggestion s)throws Exception{Long categoryId=null;if(s.getCategorySuggestions()!=null){JsonNode a=JsonUtil.readTree(s.getCategorySuggestions());if(a.isArray()&&a.size()>0&&a.get(0).has("categoryId")&&!a.get(0).get("categoryId").isNull())categoryId=a.get(0).get("categoryId").asLong();}if(itemDao.updateFormalFields(c,s.getTargetId(),categoryId,s.getKeywords(),null)==0)throw new ServiceException(404,"NOT_FOUND","目标物品不存在");}
     private void applyMatch(java.sql.Connection c,AiSuggestion s,long adminId)throws Exception{MatchRecord m=matchDao.findById(c,s.getTargetId());if(m==null||!"pending".equals(m.getStatus()))throw new ServiceException(409,"INVALID_STATE","匹配记录不可确认");Item a=itemDao.findById(c,m.getLostItemId(),false),b=itemDao.findById(c,m.getFoundItemId(),false);if(a==null||b==null)throw new ServiceException(404,"NOT_FOUND","匹配物品不存在");matchDao.applyAiRecommendation(c,m.getId(),s.getMatchScore(),s.getMatchReason());matchDao.confirm(c,m.getId(),adminId);if(Constants.ITEM_PUBLISHED.equals(a.getStatus()))itemDao.updateStatusSimple(c,a.getId(),Constants.ITEM_MATCHED);if(Constants.ITEM_PUBLISHED.equals(b.getStatus()))itemDao.updateStatusSimple(c,b.getId(),Constants.ITEM_MATCHED);matchDao.supersedeOtherPending(c,a.getId(),b.getId(),m.getId());}
 
+    private String previewContext(Connection c,ItemPublishDTO dto)throws SQLException{
+        StringBuilder sb=new StringBuilder();sb.append(categoryOptions(c));
+        sb.append("；物品类型=").append(display(dto.getItemType()));
+        sb.append("；标题=").append(display(dto.getTitle()));
+        sb.append("；详细描述=").append(display(dto.getDescription()));
+        sb.append("；颜色=").append(display(dto.getColor()));
+        sb.append("；品牌=").append(display(dto.getBrand()));
+        sb.append("；丢失或拾取时间=").append(dto.getEventTime()==null?"未填写":dto.getEventTime());
+        CampusLocation location=dto.getLocationId()==null?null:locationDao.findById(c,dto.getLocationId());
+        sb.append("；校园地点=").append(dto.getLocationId()==null?"未填写":(location==null?String.valueOf(dto.getLocationId()):location.getName()));
+        if(dto.getLocationDetail()!=null&&!dto.getLocationDetail().trim().isEmpty())sb.append("；具体位置=").append(dto.getLocationDetail());
+        if(dto.getCategoryId()!=null){Category selected=categoryDao.findById(c,dto.getCategoryId());if(selected!=null)sb.append("；用户已选分类=").append(selected.getName());}
+        return AiContextSanitizer.sanitize(sb.toString(),4000);
+    }
+    private String classificationContext(Connection c,Item i)throws SQLException{
+        StringBuilder sb=new StringBuilder();sb.append(categoryOptions(c));
+        Category current=i.getCategoryId()==null?null:categoryDao.findById(c,i.getCategoryId());
+        sb.append("；当前分类=").append(current==null?"未填写":current.getName());
+        CampusLocation location=i.getLocationId()==null?null:locationDao.findById(c,i.getLocationId());
+        sb.append("；校园地点=").append(location==null?"未填写":location.getName());
+        if(i.getLocationDetail()!=null&&!i.getLocationDetail().trim().isEmpty())sb.append("；具体位置=").append(i.getLocationDetail());
+        sb.append("；物品类型=").append(display(i.getItemType()));
+        sb.append("；标题=").append(display(i.getTitle()));
+        sb.append("；描述=").append(display(i.getDescription()));
+        sb.append("；颜色=").append(display(i.getColor()));
+        sb.append("；品牌=").append(display(i.getBrand()));
+        sb.append("；时间=").append(i.getEventTime()==null?"未填写":i.getEventTime());
+        return AiContextSanitizer.sanitize(sb.toString(),5000);
+    }
+    private String categoryOptions(Connection c)throws SQLException{
+        List<Category> categories=categoryDao.list(c,true);
+        StringBuilder sb=new StringBuilder("可用分类（categoryId=名称）：");
+        for(int i=0;i<categories.size();i++){if(i>0)sb.append("、");sb.append(categories.get(i).getId()).append('=').append(categories.get(i).getName());}
+        return sb.toString();
+    }
+    private AiResultVO refineClassification(AiResultVO result,ItemPublishDTO dto){
+        normalizeCategory(result);
+        result.setMissingFields(fallback.completeness(dto).getMissingFields());
+        result.setKeywords(refineKeywords(result.getKeywords(),dto,result.getCategorySuggestion()));
+        return result;
+    }
+    private void normalizeCategory(AiResultVO result){
+        Long id=result.getCategoryId();String name=result.getCategorySuggestion();
+        if(id==null&&(name==null||name.trim().isEmpty()))return;
+        List<Category> categories=tx.read(c->categoryDao.list(c,true));
+        Category matched=null;
+        if(name!=null&&!name.trim().isEmpty()){
+            String expected=categoryKey(name);
+            if(!expected.isEmpty())for(Category category:categories){if(expected.equals(categoryKey(category.getName()))){matched=category;break;}}
+            if(matched==null&&!expected.isEmpty()){
+                List<Category> candidates=new ArrayList<>();
+                for(Category category:categories){String key=categoryKey(category.getName());if(!key.isEmpty()&&(key.contains(expected)||expected.contains(key)))candidates.add(category);}
+                if(candidates.size()==1)matched=candidates.get(0);
+            }
+        }
+        if(matched==null&&id!=null){for(Category category:categories){if(category.getId().equals(id)){matched=category;break;}}}
+        result.setCategoryId(matched==null?null:matched.getId());
+        result.setCategorySuggestion(matched==null?null:matched.getName());
+    }
+    private String categoryKey(String value){
+        if(value==null)return "";
+        String key=value.trim().toLowerCase().replaceAll("[\\s/／、，,·()（）\\[\\]【】]","");
+        for(String suffix:new String[]{"用品","物品","设备","产品","器材","资料","箱包","饰品","类"}){
+            if(key.length()>suffix.length()+1&&key.endsWith(suffix)){key=key.substring(0,key.length()-suffix.length());break;}
+        }
+        return key;
+    }
+    private List<String> refineKeywords(List<String> keywords,ItemPublishDTO dto,String categoryName){
+        List<String> kept=new ArrayList<>();List<String> grounded=new ArrayList<>();
+        if(keywords==null)return kept;
+        String source=compact(dto.getTitle()+" "+dto.getDescription());
+        String title=compact(dto.getTitle());
+        String location="";
+        if(dto.getLocationId()!=null){CampusLocation loc=tx.read(c->locationDao.findById(c,dto.getLocationId()));if(loc!=null)location=loc.getName();}
+        String locationText=compact(location+" "+dto.getLocationDetail());
+        Set<String> blocked=new HashSet<>();
+        blocked.add(compact(dto.getColor()));blocked.add(compact(dto.getBrand()));blocked.add(compact(categoryName));
+        for(String keyword:keywords){
+            if(keyword==null)continue;
+            String text=keyword.trim();String norm=compact(text);
+            if(norm.length()<2||norm.length()>16||!grounded(norm,source))continue;
+            if(!grounded.contains(text))grounded.add(text);
+            if(blocked.contains(norm)||title.contains(norm))continue;
+            if(!locationText.isEmpty()&&locationText.contains(norm))continue;
+            if(!kept.contains(text)&&kept.size()<8)kept.add(text);
+        }
+        if(kept.isEmpty()){for(String text:grounded){if(kept.size()<6&&!kept.contains(text))kept.add(text);}}
+        return kept;
+    }
+    private boolean grounded(String keyword,String source){
+        if(keyword.length()<2||source.isEmpty())return false;
+        if(keyword.length()==2)return source.contains(keyword);
+        int total=keyword.length()-1,hit=0;
+        for(int i=0;i<keyword.length()-1;i++)if(source.contains(keyword.substring(i,i+2)))hit++;
+        return hit*2>=total;
+    }
+    private String compact(String value){return value==null?"":value.toLowerCase().replaceAll("[^\\p{IsHan}a-z0-9]","");}
+    private String display(String value){return value==null||value.trim().isEmpty()?"未填写":value;}
     private CallOutcome call(Long userId,String scenario,String context){AiClientResponse response=client.chat(scenario,prompts.systemPrompt(),prompts.userPrompt(scenario,context));AiCallLog log=new AiCallLog();log.setUserId(userId);log.setScenario(scenario);log.setModelName(response.getModelName());log.setDurationMs(response.getDurationMs());log.setStatus(response.isSuccess()?"success":"failure");log.setDegraded(!response.isSuccess());log.setErrorMessage(response.isSuccess()?null:truncate(response.getErrorMessage(),1000));tx.transaction(c->{callDao.insert(c,log);return null;});return new CallOutcome(response.isSuccess(),response.getContent(),response.getErrorMessage());}
     private String itemContext(Item i){return AiContextSanitizer.sanitize("物品类型="+i.getItemType()+"；分类ID="+i.getCategoryId()+"；地点ID="+i.getLocationId()+"；具体位置="+safe(i.getLocationDetail())+"；标题="+i.getTitle()+"；描述="+i.getDescription()+"；颜色="+safe(i.getColor())+"；品牌="+safe(i.getBrand())+"；时间="+i.getEventTime(),5000);}
-    private ItemPublishDTO toDto(Item i){ItemPublishDTO d=new ItemPublishDTO();d.setItemType(i.getItemType());d.setTitle(i.getTitle());d.setDescription(i.getDescription());d.setColor(i.getColor());d.setBrand(i.getBrand());d.setEventTime(i.getEventTime());d.setLocationId(i.getLocationId());return d;}
+    private ItemPublishDTO toDto(Item i){ItemPublishDTO d=new ItemPublishDTO();d.setItemType(i.getItemType());d.setCategoryId(i.getCategoryId());d.setLocationId(i.getLocationId());d.setLocationDetail(i.getLocationDetail());d.setTitle(i.getTitle());d.setDescription(i.getDescription());d.setColor(i.getColor());d.setBrand(i.getBrand());d.setEventTime(i.getEventTime());return d;}
     private String normalizeRisk(String v){String x=v==null?"":v.trim().toLowerCase();return Arrays.asList("low","medium","high").contains(x)?x:"medium";}
     private String safe(String v){return v==null?"":v;}
     private String truncate(String v,int max){return v==null||v.length()<=max?v:v.substring(0,max);}

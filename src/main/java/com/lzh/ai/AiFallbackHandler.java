@@ -25,7 +25,10 @@ public class AiFallbackHandler {
         if (dto.getEventTime() == null) missing.add("物品时间");
         if (dto.getLocationId() == null) missing.add("地点");
         result.setMissingFields(missing);
-        result.setKeywords(extractKeywords(dto.getTitle() + " " + dto.getDescription()));
+        List<String> keywords = extractKeywords(safe(dto.getTitle()) + " " + safe(dto.getDescription()));
+        addKeyword(keywords, dto.getColor());
+        addKeyword(keywords, dto.getBrand());
+        result.setKeywords(keywords);
         return result;
     }
 
@@ -77,21 +80,17 @@ public class AiFallbackHandler {
         if (text == null) return keywords;
         String normalized = text.replaceAll("[^\\p{IsHan}A-Za-z0-9]+", " ").trim();
         if (normalized.isEmpty()) return keywords;
-        String[] words = normalized.split("\\s+");
-        if (words.length == 1 && normalized.length() > 2) {
-            for (int size = 2; size <= 4; size++) {
-                for (int i = 0; i + size <= normalized.length() && keywords.size() < 20; i++) {
-                    String token = normalized.substring(i, i + size);
-                    if (!keywords.contains(token)) keywords.add(token);
-                }
-            }
-        } else {
-            for (String word : words) {
-                if (word.length() >= 2 && !keywords.contains(word) && keywords.size() < 20) keywords.add(word);
-            }
+        // 规则降级只保留简短词组，避免把整句描述或重叠字片段当成关键词。
+        for (String word : normalized.split("\\s+")) {
+            if (word.length() >= 2 && word.length() <= 12 && !keywords.contains(word) && keywords.size() < 20) keywords.add(word);
         }
         return keywords;
     }
+    private void addKeyword(List<String> keywords, String value) {
+        String word = value == null ? "" : value.trim();
+        if (word.length() >= 2 && word.length() <= 12 && !keywords.contains(word) && keywords.size() < 20) keywords.add(word);
+    }
+    private String safe(String value) { return value == null ? "" : value; }
 
     private boolean isBlank(String value) { return value == null || value.trim().isEmpty(); }
 }

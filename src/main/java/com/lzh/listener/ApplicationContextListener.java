@@ -8,7 +8,9 @@ import com.lzh.common.TransactionManager;
 import com.lzh.common.ValidationUtil;
 import com.lzh.config.AppConfig;
 import com.lzh.config.AppContext;
+import com.lzh.dao.NoticeDao;
 import com.lzh.dao.UserDao;
+import com.lzh.model.Notice;
 import com.lzh.model.User;
 import com.lzh.service.*;
 
@@ -41,6 +43,7 @@ public class ApplicationContextListener implements ServletContextListener {
             app.verifyDatabase();
             event.getServletContext().setAttribute(AppContext.ATTRIBUTE,app);
             initializeAdminIfNeeded(event,config,dataSource);
+            initializeWelcomeNoticeIfNeeded(event,config,dataSource);
             event.getServletContext().log("lost-found 应用初始化完成");
         }catch(Exception ex){
             if(dataSource!=null)dataSource.close();
@@ -59,8 +62,20 @@ public class ApplicationContextListener implements ServletContextListener {
         });
         if(temporary!=null)event.getServletContext().log("首次启动已创建管理员 "+username+"，随机一次性密码（仅显示一次）："+temporary);
     }
+    private void initializeWelcomeNoticeIfNeeded(ServletContextEvent event,AppConfig config,DataSource dataSource){
+        TransactionManager tx=new TransactionManager(dataSource);NoticeDao noticeDao=new NoticeDao();UserDao userDao=new UserDao();
+        Boolean created=tx.transaction(c->{
+            if(noticeDao.countAll(c)>0)return false;
+            User admin=userDao.findByUsername(c,config.getInitialAdminUsername());
+            if(admin==null)return false;
+            Notice notice=new Notice();
+            notice.setTitle("欢迎使用拾光——校园失物招领与智能匹配平台");
+            notice.setContent("欢迎使用拾光校园失物招领与智能匹配平台。\n\n使用提示：\n1. 发布失物或拾物信息时，请如实填写时间、校园地点、颜色、品牌和联系方式，并补充独有的外观特征（如配件、划痕、贴纸等），不要公开证件号码、验证码等敏感信息。\n2. 信息经管理员审核通过后公开展示；认领申请需说明可核验的物品特征，最终以管理员审核结果为准。\n3. 同一用户对同一物品只能保留一条待处理或已通过的认领申请；被驳回或取消后可重新申请。\n4. 发现虚假、广告或不当内容，请通过详情页“举报”反馈给管理员。");
+            notice.setStatus("published");notice.setPublisherId(admin.getId());noticeDao.insert(c,notice);return true;
+        });
+        if(Boolean.TRUE.equals(created))event.getServletContext().log("已创建初始欢迎公告");
+    }
     @Override
-    public void contextDestroyed(ServletContextEvent event){
-        Object value=event.getServletContext().getAttribute(AppContext.ATTRIBUTE);if(value instanceof AppContext)((AppContext)value).close();
+    public void contextDestroyed(ServletContextEvent event){        Object value=event.getServletContext().getAttribute(AppContext.ATTRIBUTE);if(value instanceof AppContext)((AppContext)value).close();
     }
 }

@@ -33,9 +33,9 @@
   }
   window.appFetch = apiFetch;
 
-  function formBody(form) {
+  function formBody(form, paramsOnly = false) {
     const data = new FormData(form);
-    if ((form.enctype || '').toLowerCase() === 'multipart/form-data') return data;
+    if (!paramsOnly && (form.enctype || '').toLowerCase() === 'multipart/form-data') return data;
     const params = new URLSearchParams();
     data.forEach((value, key) => { if (typeof value === 'string') params.append(key, value); });
     return params;
@@ -130,19 +130,41 @@
       if (!form || !output) return;
       previewButton.disabled = true; output.textContent = '\u6b63\u5728\u5206\u6790\uff0c\u8bf7\u7a0d\u5019\u2026';
       try {
-        const payload = await apiFetch(`${ctx}/ai/preview`, { method: 'POST', body: formBody(form) });
+        const payload = await apiFetch(`${ctx}/ai/preview`, { method: 'POST', body: formBody(form, true) });
         const data = payload.data || {};
         output.innerHTML = '';
-        const title = document.createElement('div'); title.className = 'fw-semibold mb-1'; title.textContent = data.categorySuggestion ? `\u5efa\u8bae\u5206\u7c7b\uff1a${data.categorySuggestion}` : '\u5206\u7c7b\u5efa\u8bae';
+        const select = form.querySelector('[name="categoryId"]');
+        let applied = false;
+        if (data.categoryId && select) {
+          const option = Array.from(select.options).find(item => item.value === String(data.categoryId));
+          if (option) { select.value = option.value; applied = true; }
+        }
+        const title = document.createElement('div');
+        title.className = 'fw-semibold mb-1';
+        if (data.categorySuggestion) title.textContent = `建议分类：${data.categorySuggestion}${applied ? '（已填入表单）' : ''}`;
+        else title.textContent = data.degraded ? '规则检查结果' : '未匹配到现有分类，请手动选择';
         output.appendChild(title);
-        if (data.categoryId) { const select = form.querySelector('[name="categoryId"]'); if (select) select.value = String(data.categoryId); }
         const lines = [];
-        if (data.keywords && data.keywords.length) lines.push(`\u5173\u952e\u8bcd\uff1a${data.keywords.join('\u3001')}`);
-        if (data.missingFields && data.missingFields.length) lines.push(`\u5efa\u8bae\u8865\u5145\uff1a${data.missingFields.join('\u3001')}`);
-        if (data.degraded) lines.push('\u5f53\u524d\u4e3a\u89c4\u5219\u5339\u914d\u7ed3\u679c');
-        const p = document.createElement('div'); p.className = 'small text-secondary'; p.textContent = lines.join('\uff1b') || '\u6682\u65e0\u8865\u5145\u4fe1\u606f'; output.appendChild(p);
-      } catch (error) { output.textContent = error.message || 'AI \u9884\u89c8\u5931\u8d25\uff0c\u8bf7\u7a0d\u540e\u91cd\u8bd5'; }
+        if (data.keywords && data.keywords.length) lines.push(`关键词：${data.keywords.join('、')}`);
+        if (data.missingFields && data.missingFields.length) lines.push(`建议补充：${data.missingFields.join('、')}`);
+        if (data.degraded) lines.push('当前为规则匹配结果');
+        if (!lines.length) lines.push('信息完整，暂无补充建议');
+        const p = document.createElement('div');
+        p.className = 'small text-secondary';
+        p.textContent = lines.join('；');
+        output.appendChild(p);
+      } catch (error) { output.textContent = error.message || 'AI 预览失败，请稍后重试'; }
       finally { previewButton.disabled = false; }
     });
   }
+
+  document.querySelectorAll('.datetime-field').forEach(field => {
+    const input = field.querySelector('input[type="datetime-local"]');
+    if (!input) return;
+    const sync = () => field.classList.toggle('has-value', Boolean(input.value));
+    input.addEventListener('input', sync);
+    input.addEventListener('change', sync);
+    if (input.form) input.form.addEventListener('reset', () => setTimeout(sync, 0));
+    sync();
+  });
 })();

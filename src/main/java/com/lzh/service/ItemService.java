@@ -126,6 +126,17 @@ public class ItemService {
         }
     }
 
+    public Item editable(long userId, long itemId) {
+        return tx.read(connection -> {
+            Item item = itemDao.findById(connection, itemId, false);
+            if (item == null) throw new ServiceException(404, "NOT_FOUND", "物品信息不存在");
+            if (!Objects.equals(userId, item.getUserId())) throw new ServiceException(403, "FORBIDDEN", "只能编辑自己发布的信息");
+            if (!Constants.ITEM_PENDING.equals(item.getStatus()) && !Constants.ITEM_REJECTED.equals(item.getStatus())) {
+                throw new ServiceException(409, "INVALID_STATE", "仅待审核或已驳回的信息可以修改");
+            }
+            return item;
+        });
+    }
     public void edit(long userId, ItemPublishDTO dto, String requestUri, String ipAddress) {
         if (dto.getItemId() == null) throw new ServiceException(400, "VALIDATION_ERROR", "缺少物品编号");
         Item valid = validateItem(dto);

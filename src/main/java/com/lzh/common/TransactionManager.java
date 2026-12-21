@@ -25,7 +25,7 @@ public class TransactionManager {
             throw ex;
         } catch (SQLException ex) {
             LOGGER.log(Level.SEVERE, "数据库读取失败", ex);
-            throw new ServiceException(500, "DATABASE_ERROR", "服务暂时不可用，请稍后重试");
+            throw new ServiceException(500, "DATABASE_ERROR", "服务暂时不可用，请稍后重试", ex);
         } catch (RuntimeException ex) {
             throw ex;
         } catch (Exception ex) {
@@ -48,14 +48,14 @@ public class TransactionManager {
         } catch (SQLException ex) {
             rollbackQuietly(connection);
             LOGGER.log(Level.SEVERE, "数据库事务失败", ex);
-            throw new ServiceException(500, "DATABASE_ERROR", "操作失败，请稍后重试");
+            throw new ServiceException(500, "DATABASE_ERROR", "操作失败，请稍后重试", ex);
         } catch (RuntimeException ex) {
             rollbackQuietly(connection);
             throw ex;
         } catch (Exception ex) {
             rollbackQuietly(connection);
             LOGGER.log(Level.SEVERE, "业务事务处理失败", ex);
-            throw new ServiceException(500, "INTERNAL_ERROR", "操作失败，请稍后重试");
+            throw new ServiceException(500, "INTERNAL_ERROR", "操作失败，请稍后重试", ex);
         } finally {
             if (connection != null) {
                 try {

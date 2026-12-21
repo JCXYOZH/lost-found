@@ -2,7 +2,8 @@
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
 <c:set var="ctx" value="${pageContext.request.contextPath}"/>
-<c:set var="navigationPath" value="${fn:substringAfter(pageContext.request.requestURI, ctx)}"/>
+<c:set var="navigationSource" value="${empty requestScope['javax.servlet.forward.request_uri'] ? pageContext.request.requestURI : requestScope['javax.servlet.forward.request_uri']}"/>
+<c:set var="navigationPath" value="${fn:substringAfter(navigationSource, ctx)}"/>
 <c:set var="isAdminPage" value="${fn:startsWith(navigationPath, '/admin/')}"/>
 <!doctype html>
 <html lang="zh-CN">

@@ -23,6 +23,7 @@ public class ClaimService {
             Item item=itemDao.findById(c,valid.getItemId(),false);
             if(item==null||!(Constants.ITEM_PUBLISHED.equals(item.getStatus())||Constants.ITEM_MATCHED.equals(item.getStatus())))throw new ServiceException(409,"INVALID_STATE","当前物品不可申请认领");
             if(item.getUserId()==userId)throw new ServiceException(400,"INVALID_OPERATION","不能认领自己发布的物品");
+            if(claimDao.findActive(c,item.getId(),userId)!=null)throw new ServiceException(409,"CLAIM_EXISTS","你已有一条正在处理或已通过的认领申请");
             AiResultVO actual=fallback.claimRisk(valid,item.getTitle()+" "+item.getDescription()+" "+nullToEmpty(item.getColor())+" "+nullToEmpty(item.getBrand()));
             Claim claim=new Claim();claim.setItemId(item.getId());claim.setClaimantId(userId);claim.setClaimReason(valid.getClaimReason());claim.setProofText(valid.getProofText());claim.setRiskLevel(actual.getRiskLevel());claim.setRiskReason(actual.getRiskReason());claim.setStatus(Constants.CLAIM_PENDING);
             long id=claimDao.insert(c,claim);
@@ -54,5 +55,5 @@ public class ClaimService {
     public PageResult<Claim> list(String status,int page,int pageSize){int p=Math.max(1,page),s=Math.max(1,Math.min(50,pageSize));return tx.read(c->new PageResult<>(claimDao.listAll(c,status,(p-1)*s,s),p,s,claimDao.countAll(c,status)));}
     public Claim require(long id){return tx.read(c->{Claim v=claimDao.findById(c,id);if(v==null)throw new ServiceException(404,"NOT_FOUND","认领申请不存在");return v;});}
     private String nullToEmpty(String v){return v==null?"":v;}
-    private boolean hasDuplicate(Throwable ex){while(ex!=null){if(ex instanceof SQLIntegrityConstraintViolationException)return true;if(ex instanceof ServiceException)return false;ex=ex.getCause();}return false;}
+    private boolean hasDuplicate(Throwable ex){while(ex!=null){if(ex instanceof SQLIntegrityConstraintViolationException)return true;ex=ex.getCause();}return false;}
 }

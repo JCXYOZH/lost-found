@@ -3,12 +3,14 @@ package com.lzh.servlet;
 import com.lzh.common.*;
 import com.lzh.dto.*;
 import com.lzh.filter.CsrfFilter;
+import com.lzh.model.Item;
 import com.lzh.model.ItemImage;
 import com.lzh.vo.ItemDetailVO;
 import javax.servlet.http.*;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -22,7 +24,7 @@ public class ItemServlet extends BaseServlet {
             WebUtil.forward(req,resp,p.equals("/item/search")?"/WEB-INF/jsp/item/search.jsp":"/WEB-INF/jsp/item/list.jsp");
         }else if(p.equals("/item/detail")){
             ItemDetailVO detail=app(req).getItemService().detail(WebUtil.requiredLong(req,"id"),WebUtil.sessionUserId(req),WebUtil.sessionRole(req),req.getRequestURI(),WebUtil.clientIp(req));req.setAttribute("detail",detail);req.setAttribute("images",detail.getImages());WebUtil.forward(req,resp,"/WEB-INF/jsp/item/detail.jsp");
-        }else if(p.equals("/item/publish")){req.setAttribute("categories",app(req).getReferenceDataService().categories(true));req.setAttribute("locations",app(req).getReferenceDataService().locations(true));WebUtil.forward(req,resp,"/WEB-INF/jsp/item/publish.jsp");}
+        }else if(p.equals("/item/publish")){Long editId=WebUtil.longParam(req,"itemId");if(editId!=null){Item edit=app(req).getItemService().editable(WebUtil.sessionUserId(req),editId);req.setAttribute("editItem",edit);req.setAttribute("editEventTime",edit.getEventTime()==null?null:edit.getEventTime().format(DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm")));}req.setAttribute("categories",app(req).getReferenceDataService().categories(true));req.setAttribute("locations",app(req).getReferenceDataService().locations(true));WebUtil.forward(req,resp,"/WEB-INF/jsp/item/publish.jsp");}
         else fail(req,resp,404,"NOT_FOUND","页面不存在");
     });}
     protected void doPost(HttpServletRequest req,HttpServletResponse resp){execute(req,resp,()->{

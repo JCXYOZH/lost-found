@@ -10,6 +10,14 @@ public class AiPromptBuilder {
     }
 
     public String userPrompt(String scenario, String sanitizedContext) {
-        return "场景：" + scenario + "\n请基于下列已脱敏数据完成对应分析：\n" + sanitizedContext;
+        StringBuilder prompt = new StringBuilder();
+        prompt.append("场景：").append(scenario).append("\n请基于下列已脱敏数据完成对应分析：\n").append(sanitizedContext);
+        if ("ITEM_CLASSIFICATION".equals(scenario)) {
+            prompt.append("\n要求：categorySuggestions 最多返回 1 项，且只能从上下文“可用分类”中选择：")
+                    .append("categoryId 必须是列表中的数字 id，categoryName 必须与列表名称完全一致；无法确定时返回空数组。")
+                    .append("keywords 返回 3-8 个简短检索词，只能取自标题或描述中出现的词，优先描述里的独有特征（如配件、划痕、标记），")
+                    .append("不要输出完整句子，不要重复标题、品牌、颜色、分类或地点。missingFields 只列出上下文中尚未填写的关键字段。");
+        }
+        return prompt.toString();
     }
 }
