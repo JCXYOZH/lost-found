@@ -2,7 +2,7 @@
 
 本项目采用原生 JSP、Servlet、JavaBean、JDBC、MVC、Session/Cookie 和 EL/JSTL 实现，运行环境固定为 JDK 8、Tomcat 9、MySQL 8，应用上下文为 `/lost-found`。
 
-> 当前进度：阶段 1 数据模型与迁移、阶段 2 后端接口、阶段 3 前端页面均已完成实现与自测；正处于阶段 3 交付核验，阶段 4 联调与回归尚未开始。
+> 当前进度：阶段 1 数据模型与迁移、阶段 2 后端接口、阶段 3 前端页面、阶段 4 联调与回归均已完成实现与自测；生产环境已部署并通过发布验证（应用与本地构建一致，生产核心回归 74/74 通过），当前等待最终验收。
 
 ## 1. 已确认的设计基线
 
@@ -349,10 +349,20 @@ erDiagram
 迁移原则：
 
 - 已应用的版本文件不得修改，新变更使用递增版本号。
-- 每个迁移文件的 SHA-256 写入 `schema_migration.checksum`。
+- `schema_migration` 记录版本号、说明与应用时间；`checksum` 列预留给迁移文件 SHA-256，当前基线值为 `NULL`。
 - 日常迁移测试优先使用事务回滚和测试前缀数据，默认不创建第二个数据库。
 
 当前远程 `lost_found` 数据库已执行 V001–V003，并通过结构、外键、唯一约束、CHECK 约束、种子数据和回滚测试。
+
+### 4.1 全新数据库初始化（不保留现有数据时）
+
+应用启动时只校验数据库连接并执行管理员、欢迎公告等初始化，**不会自动建表或执行迁移**（`AppContext.verifyDatabase()` 仅校验 `Connection.isValid`）。因此更换新数据库时必须先执行现有 SQL 脚本，再启动 Tomcat：
+
+1. 执行 `db/bootstrap/000_create_database.sql` 创建目标库（默认 `lost_found`；如更换库名需同步修改 `LOST_FOUND_DB_URL`）。
+2. 按顺序执行 `db/migrations/V001__initial_schema.sql`、`V002__seed_reference_data.sql`、`V003__record_baseline_migrations.sql`。V001 创建全部 16 张表、约束和索引；V002 写入 9 个初始分类与 10 个校园地点；V003 登记 V001–V003 基线版本。
+3. 配置 `LOST_FOUND_DB_URL`、`LOST_FOUND_DB_USER`、`LOST_FOUND_DB_PASSWORD`，并将 `LOST_FOUND_UPLOAD_DIR` 指向新的空上传目录，然后启动 Tomcat。首次启动会自动创建管理员（随机一次性密码只写入 Tomcat 日志，首次登录必须改密）和欢迎公告。
+
+也可以现在用 `mysqldump --no-data --routines --triggers` 导出当前库的表结构作为快照，但 `--no-data` 不包含 V002 的分类/地点种子数据和 V003 的迁移记录；仅需要空库结构时，直接使用仓库内 `db/` 脚本最完整、可重复，不依赖现库导出的 SQL。
 
 ## 5. 后端接口
 
@@ -546,10 +556,10 @@ mvn test
 ### 8.2 运行测试步骤
 
 1. 在 IDEA 中打开 `Run/Debug Configurations`，选择 `Remote Tomcat - lost-found`。
-2. 确认 App Server 为 `Tomcat 9.0.98`，JMX 端口为 `1099`，URL 为 `http://10.151.137.121:8080/lost-found`。
+2. 确认 App Server 为 `Tomcat 9.0.98`，JMX 端口为 `1099`，URL 为 http://10.151.137.121:8080/lost-found 。
 3. 确认 Deployment 为 `lost-found:war exploded`，Application context 为 `/lost-found`；Remote staging 类型为 `sftp`，Path from root 为 `lost-found-staging`，Mapped as 为 `/usr/local/tomcat90/lost-found-staging`。
 4. 在 IDEA 中执行 Run，确认控制台出现“已连接到服务器”“工件已成功部署”。
-5. 访问 `http://10.151.137.121:8080/lost-found/health`，预期 HTTP 200 且 JSON 中 `data.status` 为 `UP`。
+5. 访问 http://10.151.137.121:8080/lost-found/health 预期 HTTP 200 且 JSON 中 `data.status` 为 `UP`。
 6. 验证 `/home`、`/user/login`、`/admin/login`、静态资源和 `/api/csrf` 均返回 200；测试结束后清理临时用户与业务测试数据。
 7. 首次启动会生成随机一次性管理员密码，仅记录在服务器 Tomcat 日志中；首次登录后必须立即改密。
 
@@ -570,7 +580,15 @@ mvn test
 - 编辑回显、重复认领与公告管理修复后通过 IDEA 重新构建并部署：`/health` 返回 `UP`，`/notice/list` 展示首次启动自动创建的欢迎公告；远程 Edge 无头浏览器回归 59/59 通过，覆盖编辑页完整回显（详细描述、联系方式、颜色、品牌、具体位置、时间、分类、地点）、所有者/非所有者详情权限与联系方式脱敏、首次认领成功，重复认领 409 `CLAIM_EXISTS` 及界面友好提示，管理后台公告入口与公告发布/编辑/下线/重发/删除全流程；测试数据清理 17 行后再次清理为 0，`REMAINING_ROWS=0`。
 - 后台导航与时间样式清理后同步到远程 `lost-found-staging/lost-found` 部署目录（仅 JSP/CSS 变更，无需重启 Tomcat）：远程 Edge 增量回归 22/22 通过，`app.css` 已移除 `-webkit-datetime-edit`，空值/聚焦/有值/清空四种状态占位与文字颜色切换正确；后台工作台不再显示重复的“处理待审核”按钮，顶部导航切换为后台菜单并恢复“更多管理”下拉，“物品审核”入口保留在后台导航与工作台卡片中，用户管理等后台页面正常渲染；测试临时用户与日志清理 3 行后再次清理为 0，`REMAINING_ROWS=0`。
 
-### 8.4 IDEA 与构建环境修复记录
+### 8.4 生产发布验证结果
+
+- 发布一致性：远程 `lost-found-staging/lost-found/WEB-INF/classes` 下 107 个 class 与本地构建逐一 SHA-256 一致；`WEB-INF/jsp`、`static`、`WEB-INF/web.xml` 共 39 个文件与本地源码逐一 SHA-256 一致，无缺漏或差异。
+- 本地构建与测试：`mvn test` 12 个测试套件、22 项测试，0 失败、0 错误，1 项实时 AI 用例按环境变量预期跳过；`mvn package` 生成 `target/lost-found.war`。
+- 生产 Edge 无头浏览器回归 74/74 通过：公开页面（首页、列表、搜索、公告、登录注册、静态资源、单 `<main>`）、生产 CSS 时间占位、注册登录、发布与编辑完整回显、所有者/非所有者详情权限与联系方式脱敏、管理员审核发布、首次认领与重复认领 409 `CLAIM_EXISTS`、管理员通过认领、公告发布/编辑/下线/重发/删除、全部 15 个后台页面与 6 个 ECharts 图表、匿名访问受保护页面重定向；无页面异常与意外控制台错误（仅预期 404/409 网络响应）。
+- 生产真实 AI 验证：`/ai/preview` 返回 HTTP 200、`success=true`、`degraded=false`，建议分类 `电子设备`（id=2），关键词 `20000mAh、蓝色姓名贴、三格电量指示灯、浅划痕`，`missingFields=[]`。
+- 数据清理：临时用户、物品、认领、公告、AI 调用与操作日志等测试数据已按基线清理（清理 22 行，复查 0 行）；生产演示数据表计数前后完全一致，未改动现有数据。
+
+### 8.5 IDEA 与构建环境修复记录
 
 - **IDEA 系统目录损坏**：原系统目录下 `.port` 锁文件无法删除（Windows `Error 1920`）。已将 IDEA 2025.2 系统目录迁移至 `E:\JetBrains\IntelliJIdea2025.2`，并在 `idea.vmoptions` 中显式设置 `-Didea.system.path` 与 `-Didea.log.path`。冷启动与正常退出验证通过，启动失败提示消失，退出后 `.port` 可自动清理。
 - **Maven 自定义仓库冷启动（IDEA-377511）**：IDEA 启动早期会回退读取 `%USERPROFILE%\.m2\repository`，导致 JSTL 标签短暂无法解析。已将 Maven 的 `settings.xml` 复制到 `%USERPROFILE%\.m2\settings.xml`，并将 `%USERPROFILE%\.m2\repository` 建立为指向 `D:\Tools\Maven\maven36\mvnRepo` 的目录 Junction，使 IDEA 与命令行 Maven 使用同一本地仓库。
@@ -585,5 +603,6 @@ mvn test
 - 最新界面与样式清理：后台工作台移除与导航、“物品审核”卡片重复的“处理待审核”按钮；修复 `header.jspf` 在 Servlet 转发后因 `requestURI` 变化导致 `isAdminPage` 恒为 false 的问题（优先读取 `javax.servlet.forward.request_uri`，恢复后台导航与“更多管理”下拉）；`app.css` 用标准 `color: transparent` 替代 IDEA 无法识别的 `::-webkit-datetime-edit` 隐藏空值时间占位，Edge 截图验证空值/有值状态均正常且日历图标保留；`FrontendPageCompilationTest` 增加对应回归断言。
 - 最新本地自测：12 个测试套件、22 项测试、0 失败、0 错误；实时 AI 连通性用例按环境变量跳过 1 项，并已在本地模型服务启动后单独验证通过；`mvn package` 生成 `target/lost-found.war`。
 - 远程验证：IDEA 远程部署成功（编译 0 错误）；`/health` 返回 `UP`；端到端接口联调 66/66 通过；高 ID 修复后远程回归 22/22 通过；页面与 AI 预览浏览器回归 33/33 通过；Edge 三视口历史回归 144/144 通过；真实 AI 预览为非降级结果；本轮修复后远程 Edge 浏览器回归 59/59 通过（编辑回显、重复认领 409、公告全生命周期）；后台导航与时间样式清理后远程增量回归 22/22 通过（后台导航、去重入口、时间占位 CSS）。
+- 生产发布验证：远程部署与本地构建一致（107 个 class、39 个 Web 文件哈希一致）；生产 Edge 浏览器回归 74/74 通过，真实 AI 预览为非降级结果；测试数据清理 22 行、复查 0 行，演示数据计数前后完全一致。
 - 数据清理：远程测试数据已全部清理，`REMAINING_ROWS=0`。
-- 当前状态：阶段 4 联调与回归已完成，等待验收；未执行生产发布。
+- 当前状态：阶段 1–4 已完成，生产环境已部署并通过发布验证（74/74），现有演示数据保留在 `lost_found` 中，等待最终验收。
