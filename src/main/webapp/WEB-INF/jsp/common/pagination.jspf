@@ -1,15 +1,18 @@
 <%@ page pageEncoding="UTF-8" %>
 <c:if test="${not empty page && page.totalPages > 1}">
-<nav class="mt-4" aria-label="分页">
+<c:url var="prevPageUrl" value="${navigationPath}"><c:forEach items="${param}" var="qp"><c:if test="${qp.key ne 'page' and qp.key ne 'pageSize'}"><c:param name="${qp.key}" value="${qp.value}"/></c:if></c:forEach><c:param name="page" value="${page.page - 1}"/><c:param name="pageSize" value="${page.pageSize}"/></c:url>
+<c:url var="nextPageUrl" value="${navigationPath}"><c:forEach items="${param}" var="qp"><c:if test="${qp.key ne 'page' and qp.key ne 'pageSize'}"><c:param name="${qp.key}" value="${qp.value}"/></c:if></c:forEach><c:param name="page" value="${page.page + 1}"/><c:param name="pageSize" value="${page.pageSize}"/></c:url>
+<nav class="mt-4 pagination-nav" aria-label="分页">
     <ul class="pagination justify-content-center flex-wrap">
-        <li class="page-item ${page.page <= 1 ? 'disabled' : ''}"><a class="page-link pagination-link" href="?page=${page.page - 1}&pageSize=${page.pageSize}" data-page="${page.page - 1}" data-size="${page.pageSize}">上一页</a></li>
+        <li class="page-item ${page.page <= 1 ? 'disabled' : ''}"><a class="page-link pagination-link" href="${prevPageUrl}" data-page="${page.page - 1}" data-size="${page.pageSize}"<c:if test="${page.page <= 1}"> tabindex="-1" aria-disabled="true"</c:if>>上一页</a></li>
         <c:set var="startPage" value="${page.page - 2 < 1 ? 1 : page.page - 2}"/>
         <c:set var="endPage" value="${page.page + 2 > page.totalPages ? page.totalPages : page.page + 2}"/>
         <c:forEach begin="${startPage}" end="${endPage}" var="n">
-            <li class="page-item ${n == page.page ? 'active' : ''}"><a class="page-link pagination-link" href="?page=${n}&pageSize=${page.pageSize}" data-page="${n}" data-size="${page.pageSize}">${n}</a></li>
+            <c:url var="numberPageUrl" value="${navigationPath}"><c:forEach items="${param}" var="qp"><c:if test="${qp.key ne 'page' and qp.key ne 'pageSize'}"><c:param name="${qp.key}" value="${qp.value}"/></c:if></c:forEach><c:param name="page" value="${n}"/><c:param name="pageSize" value="${page.pageSize}"/></c:url>
+            <li class="page-item ${n == page.page ? 'active' : ''}"><a class="page-link pagination-link" href="${numberPageUrl}" data-page="${n}" data-size="${page.pageSize}"<c:if test="${n == page.page}"> aria-current="page"</c:if>>${n}</a></li>
         </c:forEach>
-        <li class="page-item ${page.page >= page.totalPages ? 'disabled' : ''}"><a class="page-link pagination-link" href="?page=${page.page + 1}&pageSize=${page.pageSize}" data-page="${page.page + 1}" data-size="${page.pageSize}">下一页</a></li>
+        <li class="page-item ${page.page >= page.totalPages ? 'disabled' : ''}"><a class="page-link pagination-link" href="${nextPageUrl}" data-page="${page.page + 1}" data-size="${page.pageSize}"<c:if test="${page.page >= page.totalPages}"> tabindex="-1" aria-disabled="true"</c:if>>下一页</a></li>
     </ul>
-    <p class="text-center text-secondary small mb-0">共 ${page.total} 条，第 ${page.page} / ${page.totalPages} 页</p>
+    <p class="pagination-summary text-center text-secondary small mb-0">共 ${page.total} 条，第 ${page.page} / ${page.totalPages} 页</p>
 </nav>
 </c:if>

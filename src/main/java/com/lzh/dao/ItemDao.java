@@ -62,7 +62,7 @@ public class ItemDao extends BaseDao {
         List<Object> args = new ArrayList<>();
         String where = where(search, args);
         String sql = "SELECT i.id,i.item_type,i.title,i.description,i.location_detail,i.event_time,i.status,i.created_at,c.name AS category_name,l.name AS location_name," +
-                "(SELECT im.relative_path FROM item_image im WHERE im.item_id=i.id AND im.deleted=0 ORDER BY im.sort_no,im.id LIMIT 1) AS cover_image " +
+                "(SELECT im.id FROM item_image im WHERE im.item_id=i.id AND im.deleted=0 ORDER BY im.sort_no,im.id LIMIT 1) AS cover_image " +
                 "FROM item i JOIN category c ON c.id=i.category_id JOIN campus_location l ON l.id=i.location_id WHERE " + where +
                 " ORDER BY i.created_at DESC LIMIT ?, ?";
         args.add(offset); args.add(size);
@@ -89,7 +89,7 @@ public class ItemDao extends BaseDao {
 
     public List<ItemListVO> listByUser(Connection connection, long userId, int offset, int size) throws SQLException {
         return query(connection, "SELECT i.id,i.item_type,i.title,i.description,i.location_detail,i.event_time,i.status,i.created_at,c.name AS category_name,l.name AS location_name," +
-                        "(SELECT im.relative_path FROM item_image im WHERE im.item_id=i.id AND im.deleted=0 ORDER BY im.sort_no,im.id LIMIT 1) AS cover_image " +
+                        "(SELECT im.id FROM item_image im WHERE im.item_id=i.id AND im.deleted=0 ORDER BY im.sort_no,im.id LIMIT 1) AS cover_image " +
                         "FROM item i JOIN category c ON c.id=i.category_id JOIN campus_location l ON l.id=i.location_id WHERE i.user_id=? AND i.deleted=0 ORDER BY i.created_at DESC LIMIT ?,?",
                 this::mapListVo, userId, offset, size);
     }
@@ -128,7 +128,7 @@ public class ItemDao extends BaseDao {
 
     public List<ItemListVO> findConfirmedMatches(Connection connection, long itemId) throws SQLException {
         return query(connection, "SELECT i.id,i.item_type,i.title,i.description,i.location_detail,i.event_time,i.status,i.created_at,c.name AS category_name,l.name AS location_name," +
-                        "(SELECT im.relative_path FROM item_image im WHERE im.item_id=i.id AND im.deleted=0 ORDER BY im.sort_no,im.id LIMIT 1) AS cover_image " +
+                        "(SELECT im.id FROM item_image im WHERE im.item_id=i.id AND im.deleted=0 ORDER BY im.sort_no,im.id LIMIT 1) AS cover_image " +
                         "FROM match_record m JOIN item i ON i.id=IF(m.lost_item_id=?,m.found_item_id,m.lost_item_id) JOIN category c ON c.id=i.category_id JOIN campus_location l ON l.id=i.location_id WHERE m.status='confirmed' AND (m.lost_item_id=? OR m.found_item_id=?)",
                 this::mapListVo, itemId, itemId, itemId);
     }

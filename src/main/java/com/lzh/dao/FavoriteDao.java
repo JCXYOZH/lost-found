@@ -25,7 +25,7 @@ public class FavoriteDao extends BaseDao {
     }
     public List<ItemListVO> listByUser(Connection connection, long userId, int offset, int size) throws SQLException {
         return query(connection, "SELECT i.id,i.item_type,i.title,i.description,i.location_detail,i.event_time,i.status,i.created_at,c.name AS category_name,l.name AS location_name," +
-                        "(SELECT im.relative_path FROM item_image im WHERE im.item_id=i.id AND im.deleted=0 ORDER BY im.sort_no LIMIT 1) AS cover_image " +
+                        "(SELECT im.id FROM item_image im WHERE im.item_id=i.id AND im.deleted=0 ORDER BY im.sort_no LIMIT 1) AS cover_image " +
                         "FROM favorite f JOIN item i ON i.id=f.item_id JOIN category c ON c.id=i.category_id JOIN campus_location l ON l.id=i.location_id WHERE f.user_id=? AND i.deleted=0 ORDER BY f.created_at DESC LIMIT ?,?",
                 rs -> {
                     ItemListVO v = new ItemListVO(); v.setId(rs.getLong("id")); v.setItemType(rs.getString("item_type")); v.setTitle(rs.getString("title"));

@@ -1,85 +1,115 @@
 <%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
+<%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
 <c:set var="ctx" value="${pageContext.request.contextPath}"/>
 <c:set var="navigationSource" value="${empty requestScope['javax.servlet.forward.request_uri'] ? pageContext.request.requestURI : requestScope['javax.servlet.forward.request_uri']}"/>
 <c:set var="navigationPath" value="${fn:substringAfter(navigationSource, ctx)}"/>
 <c:set var="isAdminPage" value="${fn:startsWith(navigationPath, '/admin/')}"/>
+<c:set var="moreAdminActive" value="${fn:startsWith(navigationPath, '/admin/users') or fn:startsWith(navigationPath, '/admin/reports') or fn:startsWith(navigationPath, '/admin/comments') or fn:startsWith(navigationPath, '/admin/notices') or fn:startsWith(navigationPath, '/admin/categories') or fn:startsWith(navigationPath, '/admin/locations') or fn:startsWith(navigationPath, '/admin/ai-logs') or fn:startsWith(navigationPath, '/admin/operation-logs') or fn:startsWith(navigationPath, '/admin/statistics')}"/>
 <!doctype html>
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="${sessionScope.csrfToken}">
+    <meta name="theme-color" content="#174c4f">
     <title><c:out value="${pageTitle}"/> · 拾光</title>
     <link rel="stylesheet" href="${ctx}/webjars/bootstrap/5.3.3/css/bootstrap.min.css">
-    <link rel="stylesheet" href="${ctx}/static/css/app.css">
+    <link rel="stylesheet" href="${ctx}/static/css/app.css?v=20261230.8">
 </head>
-<body data-context-path="${ctx}">
-<nav class="navbar navbar-expand-lg navbar-dark app-navbar sticky-top shadow-sm">
-    <div class="container">
-        <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="${ctx}/${sessionScope.loginRole eq 'admin' ? 'admin/home' : 'home'}">
-            <span class="brand-mark">拾</span><span>拾光</span>
-        </a>
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="切换导航">
-            <span class="navbar-toggler-icon"></span>
-        </button>
-        <div class="collapse navbar-collapse" id="mainNav">
-            <ul class="navbar-nav me-auto mb-2 mb-lg-0">
-                <c:choose>
-                    <c:when test="${isAdminPage}">
-                        <li class="nav-item"><a class="nav-link" href="${ctx}/admin/home">后台首页</a></li>
-                        <li class="nav-item"><a class="nav-link" href="${ctx}/admin/review">物品审核</a></li>
-                        <li class="nav-item"><a class="nav-link" href="${ctx}/admin/items">物品管理</a></li>
-                        <li class="nav-item"><a class="nav-link" href="${ctx}/admin/claims">认领处理</a></li>
-                        <li class="nav-item"><a class="nav-link" href="${ctx}/admin/matches">匹配记录</a></li>
-                        <li class="nav-item"><a class="nav-link" href="${ctx}/admin/ai-suggestions">AI 建议</a></li>
-                        <li class="nav-item dropdown">
-                            <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">更多管理</a>
-                            <ul class="dropdown-menu">
-                                <li><a class="dropdown-item" href="${ctx}/admin/users">用户管理</a></li>
-                                <li><a class="dropdown-item" href="${ctx}/admin/reports">举报处理</a></li>
-                                <li><a class="dropdown-item" href="${ctx}/admin/comments">留言管理</a></li>
-                                <li><a class="dropdown-item" href="${ctx}/admin/notices">公告管理</a></li>
-                                <li><a class="dropdown-item" href="${ctx}/admin/categories">分类管理</a></li>
-                                <li><a class="dropdown-item" href="${ctx}/admin/locations">地点管理</a></li>
-                                <li><a class="dropdown-item" href="${ctx}/admin/ai-logs">AI 调用日志</a></li>
-                                <li><a class="dropdown-item" href="${ctx}/admin/operation-logs">操作日志</a></li>
-                                <li><a class="dropdown-item" href="${ctx}/admin/statistics">统计图表</a></li>
-                                <li><a class="dropdown-item" href="${ctx}/home">返回前台</a></li>
+<body class="${isAdminPage ? 'admin-page' : 'site-page'}" data-context-path="${ctx}">
+<%@ include file="/static/icons/sprite.svg" %>
+<a class="skip-link" href="#mainContent">跳到主要内容</a>
+<c:choose>
+    <c:when test="${isAdminPage}">
+            <header class="admin-topbar">
+                <div class="d-flex align-items-center gap-3">
+                    <button class="btn admin-menu-btn d-lg-none" type="button" data-bs-toggle="collapse" data-bs-target="#adminSidebarMenu" aria-controls="adminSidebarMenu" aria-expanded="false" aria-label="展开后台导航"><ui:icon name="menu"/></button>
+                    <a class="topbar-brand" href="${ctx}/admin/home"><span class="brand-mark">拾</span><span>拾光管理台</span></a>
+                    <span class="topbar-context d-none d-xl-inline">审核 · 匹配 · 认领协同处理</span>
+                </div>
+                <div class="d-flex align-items-center gap-3 flex-wrap">
+                    <span class="admin-user-chip"><ui:icon name="user"/><span><c:out value="${sessionScope.loginUsername}"/></span></span>
+                    <form action="${ctx}/user/logout" method="post" class="d-inline" data-ajax="true" data-success-redirect="${ctx}/home">
+                        <input type="hidden" name="_csrf" value="${sessionScope.csrfToken}">
+                        <button type="submit" class="btn btn-sm btn-outline-secondary logout-btn">退出</button>
+                    </form>
+                </div>
+            </header>
+                <aside class="admin-sidebar" aria-label="后台管理导航">
+                    <div class="collapse admin-sidebar-collapse" id="adminSidebarMenu">
+                        <nav class="admin-nav-scroll" aria-label="管理功能">
+                            <ul class="admin-nav-list list-unstyled mb-0">
+                                <li class="${navigationPath eq '/admin/home' ? 'is-active' : ''}"><a class="nav-link" href="${ctx}/admin/home"<c:if test="${navigationPath eq '/admin/home'}"> aria-current="page"</c:if>><ui:icon name="home"/><span>后台首页</span></a></li>
+                                <li class="${navigationPath eq '/admin/review' ? 'is-active' : ''}"><a class="nav-link" href="${ctx}/admin/review"<c:if test="${navigationPath eq '/admin/review'}"> aria-current="page"</c:if>><ui:icon name="clipboard-check"/><span>物品审核</span></a></li>
+                                <li class="${navigationPath eq '/admin/items' ? 'is-active' : ''}"><a class="nav-link" href="${ctx}/admin/items"<c:if test="${navigationPath eq '/admin/items'}"> aria-current="page"</c:if>><ui:icon name="package"/><span>物品管理</span></a></li>
+                                <li class="${navigationPath eq '/admin/claims' ? 'is-active' : ''}"><a class="nav-link" href="${ctx}/admin/claims"<c:if test="${navigationPath eq '/admin/claims'}"> aria-current="page"</c:if>><ui:icon name="file-text"/><span>认领处理</span></a></li>
+                                <li class="${navigationPath eq '/admin/matches' ? 'is-active' : ''}"><a class="nav-link" href="${ctx}/admin/matches"<c:if test="${navigationPath eq '/admin/matches'}"> aria-current="page"</c:if>><ui:icon name="link"/><span>匹配记录</span></a></li>
+                                <li class="${navigationPath eq '/admin/ai-suggestions' ? 'is-active' : ''}"><a class="nav-link" href="${ctx}/admin/ai-suggestions"<c:if test="${navigationPath eq '/admin/ai-suggestions'}"> aria-current="page"</c:if>><ui:icon name="sparkles"/><span>AI 建议</span></a></li>
                             </ul>
-                        </li>
-                    </c:when>
-                    <c:otherwise>
-                        <li class="nav-item"><a class="nav-link" href="${ctx}/home">首页</a></li>
-                        <li class="nav-item"><a class="nav-link" href="${ctx}/item/list">失物招领</a></li>
-                        <li class="nav-item"><a class="nav-link" href="${ctx}/item/search">智能搜索</a></li>
-                        <li class="nav-item"><a class="nav-link" href="${ctx}/notice/list">公告</a></li>
-                        <li class="nav-item"><a class="nav-link" href="${ctx}/item/publish">发布信息</a></li>
-                    </c:otherwise>
-                </c:choose>
-            </ul>
-            <div class="d-flex align-items-center gap-2 flex-wrap py-2 py-lg-0">
-                <c:choose>
-                    <c:when test="${not empty sessionScope.loginUserId}">
-                        <c:if test="${not isAdminPage}">
-                            <a class="btn btn-sm btn-outline-light" href="${ctx}/personal">个人中心</a>
-                        </c:if>
-                        <c:if test="${sessionScope.loginRole eq 'admin' && not isAdminPage}">
-                            <a class="btn btn-sm btn-warning" href="${ctx}/admin/home">管理后台</a>
-                        </c:if>
-                        <span class="navbar-text text-white-50 small"><c:out value="${sessionScope.loginUsername}"/></span>
-                        <form action="${ctx}/user/logout" method="post" class="d-inline" data-ajax="true" data-success-redirect="${ctx}/home">
-                            <input type="hidden" name="_csrf" value="${sessionScope.csrfToken}">
-                            <button type="submit" class="btn btn-sm btn-light">退出</button>
-                        </form>
-                    </c:when>
-                    <c:otherwise>
-                        <a class="btn btn-sm btn-outline-light" href="${ctx}/user/login">登录</a>
-                        <a class="btn btn-sm btn-warning" href="${ctx}/user/register">注册</a>
-                    </c:otherwise>
-                </c:choose>
+                            <div class="admin-nav-section-label">运营与系统</div>
+                            <button class="admin-nav-group-toggle ${moreAdminActive ? 'has-active' : ''}" type="button" data-bs-toggle="collapse" data-bs-target="#moreAdminMenu" aria-expanded="${moreAdminActive}" aria-controls="moreAdminMenu">
+                                <span class="nav-toggle-label"><ui:icon name="grid"/><span>更多管理</span></span><ui:icon name="chevron-down" cssClass="nav-chevron"/>
+                            </button>
+                            <div class="collapse ${moreAdminActive ? 'show' : ''}" id="moreAdminMenu">
+                                <ul class="admin-nav-list admin-subnav list-unstyled mb-0">
+                                    <li class="${navigationPath eq '/admin/users' ? 'is-active' : ''}"><a class="nav-link" href="${ctx}/admin/users"<c:if test="${navigationPath eq '/admin/users'}"> aria-current="page"</c:if>><ui:icon name="users"/><span>用户管理</span></a></li>
+                                    <li class="${navigationPath eq '/admin/reports' ? 'is-active' : ''}"><a class="nav-link" href="${ctx}/admin/reports"<c:if test="${navigationPath eq '/admin/reports'}"> aria-current="page"</c:if>><ui:icon name="flag"/><span>举报处理</span></a></li>
+                                    <li class="${navigationPath eq '/admin/comments' ? 'is-active' : ''}"><a class="nav-link" href="${ctx}/admin/comments"<c:if test="${navigationPath eq '/admin/comments'}"> aria-current="page"</c:if>><ui:icon name="message"/><span>留言管理</span></a></li>
+                                    <li class="${navigationPath eq '/admin/notices' ? 'is-active' : ''}"><a class="nav-link" href="${ctx}/admin/notices"<c:if test="${navigationPath eq '/admin/notices'}"> aria-current="page"</c:if>><ui:icon name="notice"/><span>公告管理</span></a></li>
+                                    <li class="${navigationPath eq '/admin/categories' ? 'is-active' : ''}"><a class="nav-link" href="${ctx}/admin/categories"<c:if test="${navigationPath eq '/admin/categories'}"> aria-current="page"</c:if>><ui:icon name="tag"/><span>分类管理</span></a></li>
+                                    <li class="${navigationPath eq '/admin/locations' ? 'is-active' : ''}"><a class="nav-link" href="${ctx}/admin/locations"<c:if test="${navigationPath eq '/admin/locations'}"> aria-current="page"</c:if>><ui:icon name="map-pin"/><span>地点管理</span></a></li>
+                                    <li class="${navigationPath eq '/admin/ai-logs' ? 'is-active' : ''}"><a class="nav-link" href="${ctx}/admin/ai-logs"<c:if test="${navigationPath eq '/admin/ai-logs'}"> aria-current="page"</c:if>><ui:icon name="bot"/><span>AI 调用日志</span></a></li>
+                                    <li class="${navigationPath eq '/admin/operation-logs' ? 'is-active' : ''}"><a class="nav-link" href="${ctx}/admin/operation-logs"<c:if test="${navigationPath eq '/admin/operation-logs'}"> aria-current="page"</c:if>><ui:icon name="file-text"/><span>操作日志</span></a></li>
+                                    <li class="${navigationPath eq '/admin/statistics' ? 'is-active' : ''}"><a class="nav-link" href="${ctx}/admin/statistics"<c:if test="${navigationPath eq '/admin/statistics'}"> aria-current="page"</c:if>><ui:icon name="chart"/><span>统计图表</span></a></li>
+                                    <li><a class="nav-link admin-back-link" href="${ctx}/home"><ui:icon name="external"/><span>返回前台</span></a></li>
+                                </ul>
+                            </div>
+                        </nav>
+                    </div>
+                </aside>
+                </c:when>
+    <c:otherwise>
+        <nav class="navbar navbar-expand-lg sticky-top app-navbar">
+            <div class="container">
+                <a class="navbar-brand" href="${ctx}/${sessionScope.loginRole eq 'admin' ? 'admin/home' : 'home'}">
+                    <span class="brand-mark">拾</span><span class="brand-word">拾光</span>
+                </a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="切换导航">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="collapse navbar-collapse" id="mainNav">
+                    <ul class="navbar-nav nav-main-links me-auto mb-2 mb-lg-0">
+                        <li class="nav-item ${navigationPath eq '/home' ? 'is-active' : ''}"><a class="nav-link" href="${ctx}/home"<c:if test="${navigationPath eq '/home'}"> aria-current="page"</c:if>>首页</a></li>
+                        <li class="nav-item ${navigationPath eq '/item/list' or navigationPath eq '/item/detail' ? 'is-active' : ''}"><a class="nav-link" href="${ctx}/item/list"<c:if test="${navigationPath eq '/item/list'}"> aria-current="page"</c:if>>失物招领</a></li>
+                        <li class="nav-item ${navigationPath eq '/item/search' ? 'is-active' : ''}"><a class="nav-link" href="${ctx}/item/search"<c:if test="${navigationPath eq '/item/search'}"> aria-current="page"</c:if>>智能搜索</a></li>
+                        <li class="nav-item ${fn:startsWith(navigationPath, '/notice/') ? 'is-active' : ''}"><a class="nav-link" href="${ctx}/notice/list"<c:if test="${fn:startsWith(navigationPath, '/notice/')}"> aria-current="page"</c:if>>公告</a></li>
+                        <li class="nav-item ${navigationPath eq '/item/publish' ? 'is-active' : ''}"><a class="nav-link" href="${ctx}/item/publish"<c:if test="${navigationPath eq '/item/publish'}"> aria-current="page"</c:if>>发布信息</a></li>
+                    </ul>
+                    <div class="nav-account-area d-flex align-items-center gap-2 flex-wrap py-2 py-lg-0">
+                        <c:choose>
+                            <c:when test="${not empty sessionScope.loginUserId}">
+                                <c:if test="${not isAdminPage}">
+                                    <a class="btn btn-sm btn-outline-primary nav-action-btn" href="${ctx}/personal"><ui:icon name="user"/><span>个人中心</span></a>
+                                </c:if>
+                                <c:if test="${sessionScope.loginRole eq 'admin' && not isAdminPage}">
+                                    <a class="btn btn-sm btn-outline-primary nav-action-btn" href="${ctx}/admin/home"><ui:icon name="grid"/><span>管理后台</span></a>
+                                </c:if>
+                                <span class="nav-username"><c:out value="${sessionScope.loginUsername}"/></span>
+                                <form action="${ctx}/user/logout" method="post" class="d-inline" data-ajax="true" data-success-redirect="${ctx}/home">
+                                    <input type="hidden" name="_csrf" value="${sessionScope.csrfToken}">
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary logout-btn">退出</button>
+                                </form>
+                            </c:when>
+                            <c:otherwise>
+                                <a class="btn btn-sm btn-outline-primary nav-login-btn" href="${ctx}/user/login">登录</a>
+                                <a class="btn btn-sm btn-primary nav-register-btn" href="${ctx}/user/register">注册</a>
+                            </c:otherwise>
+                        </c:choose>
+                    </div>
+                </div>
             </div>
-        </div>
-    </div>
-</nav>
+        </nav>
+    </c:otherwise>
+</c:choose>

@@ -2,7 +2,7 @@
 
 本项目采用原生 JSP、Servlet、JavaBean、JDBC、MVC、Session/Cookie 和 EL/JSTL 实现，运行环境固定为 JDK 8、Tomcat 9、MySQL 8，应用上下文为 `/lost-found`。
 
-> 当前进度：阶段 1 数据模型与迁移、阶段 2 后端接口、阶段 3 前端页面、阶段 4 联调与回归均已完成实现与自测；生产环境已部署并通过发布验证（应用与本地构建一致，生产核心回归 74/74 通过），当前等待最终验收。
+> 当前进度：业务基线（数据模型与迁移、后端接口、前端页面、联调与回归）及 **UI 视觉重构阶段 1–6** 均已完成实现、远程部署与自测，文档已同步。当前远程环境为界面验收挂载测试库 `lost_found_test`（原库 `lost_found` 未动），本地全量 `mvn package` 测试 **33/33 通过（0 跳过）**。
 
 ## 1. 已确认的设计基线
 
@@ -15,11 +15,10 @@
 - 联系方式对游客和非发布者脱敏。
 - 地点使用受控字典 `campus_location`，用户可追加具体位置描述。
 - 安全密钥、数据库密码和 SSH 密码不得写入 README、SQL、代码或版本库。
-- 项目说明统一维护在 README 中，不再单独编写中文项目文档。
 
 ## 2. 数据模型
 
-数据库固定使用 `lost_found`，字符集为 `utf8mb4`，排序规则为 `utf8mb4_0900_ai_ci`，存储引擎统一为 InnoDB，时间统一按东八区处理。
+业务设计默认数据库为 `lost_found`（生产建库脚本固定 `lost_found`），字符集为 `utf8mb4`，排序规则为 `utf8mb4_0900_ai_ci`，存储引擎统一为 InnoDB，时间统一按东八区处理。本轮 UI 重构验收期间使用远程 `/etc/lost-found/lost-found.env` 的 `LOST_FOUND_DB_URL` 临时指向结构一致的专用测试库 `lost_found_test`（上传目录 `/data/lost-found/test-uploads`），原库 `lost_found` 保持未动。
 
 ### 2.1 数据表
 
@@ -384,7 +383,7 @@ erDiagram
 
 | 环境变量 | 说明 |
 |---|---|
-| `LOST_FOUND_DB_URL` | MySQL JDBC URL，数据库为 `lost_found` |
+| `LOST_FOUND_DB_URL` | MySQL JDBC URL（生产设计默认 `lost_found`；当前远程验收环境指向 `lost_found_test`） |
 | `LOST_FOUND_DB_USER` | 应用数据库账号 |
 | `LOST_FOUND_DB_PASSWORD` | 应用数据库密码 |
 | `LOST_FOUND_DB_POOL_SIZE` | 连接池大小，默认 20 |
@@ -471,9 +470,9 @@ mvn test
 
 真实 AI 连通性测试另由 `LOST_FOUND_REAL_AI_URL`、`LOST_FOUND_REAL_AI_KEY`、`LOST_FOUND_REAL_AI_MODEL` 控制，未设置时自动跳过。
 
-当前测试基线（12 个测试套件）：
+当前测试基线（13 个测试套件）：
 
-- `mvn package`：22 项测试，0 失败、0 错误；实时 AI 连通性用例按环境变量跳过 1 项，并已在本地模型服务启动后单独验证通过。
+- `mvn package`：**33 项测试，0 失败、0 错误、0 跳过**。本轮真实模型服务（模型服务 OpenAI 兼容接口，`enable_thinking=false`）运行时，`RealAiIntegrationTest` 实时 AI 连通性用例完整执行并通过；未配置对应环境变量时数据库/HTTP/真实 AI 用例按规则自动跳过。
 - 覆盖 BCrypt 与参数校验、JSON 解析、六维规则评分、AI 规则降级、OpenAI 兼容 HTTP 调用的鉴权/解析/超时/重试、CSRF 与权限过滤。
 - 覆盖真实 MySQL 的注册登录、发布审核、图片读写、搜索、收藏、留言、举报、匹配、认领交接、AI 降级、密码重置、强制改密和统计。
 - 回归覆盖超过 `Long` 缓存区间（>127）的 ID：物品所有者查看待审核物品、完整联系方式、不写自身浏览历史、游客 404，以及 AI 推荐排序对高 ID 物品的匹配（`AiServiceRerankTest`）。
@@ -481,43 +480,54 @@ mvn test
 - 编辑页与认领回归：服务端按 `itemId` 校验所有者与可编辑状态（`pending/rejected`，非所有者 403），完整回显标题、详细描述、联系方式、颜色、品牌、具体位置、时间和分类地点；重复认领返回 409 `CLAIM_EXISTS`，取消后可重新申请，首个申请通过后其余待处理申请自动 `rejected`。
 - 公告回归：覆盖发布、公开列表与详情、编辑、下线后公开详情 404、重新发布与删除，以及首次启动自动创建的欢迎公告。
 - 使用嵌入式 Tomcat 9 验证 `/health`、`/api/csrf`、注册登录、AI 预览、401/403、CSRF 拒绝及 JSP 编译渲染。
-- 使用 Edge 无头浏览器完成 144/144 项响应式与交互检查，覆盖 1440px、768px、390px 三种宽度，并已针对远程 Tomcat 部署版本复测。
+- `UiDesignContractTest`（10 项）：本地图标符号与 `<ui:icon>` 属性、CSP/CSRF/单 `<main>`/div 闭合、必填星号、`/media/{id}` 鉴权封面与 `editImages`、个人导航与 `<ui:status>`、后台工作台与阶段 4/5 结构契约、静态资源 `?v=` 版本参数与 SVG 兜底、分步按钮在 `<form>` 外、`main#mainContent` 与对比度令牌。
+- UI 重构各阶段均通过远端 Edge（Playwright）复测；阶段 6 最终全站巡检覆盖 **117 项“页面 × 视口”组合（1440/1024/768/390/360）0 失败**、33 个路由文本对比度 0 问题、键盘 skip-link 与 Tab 焦点可见、移动端后台侧栏折叠、`prefers-reduced-motion` 生效、运行时与源码级表单契约通过；交互增强专项 **26/26 通过**。
 
 ## 7. 前端页面
 
-前端页面位于 `src/main/webapp/WEB-INF/jsp`，共 32 个 JSP 和 3 个公共片段；所有 JSP 均禁止直接访问。
+前端页面位于 `src/main/webapp/WEB-INF/jsp`，共 **32 个 JSP 和 3 个公共片段（JSPF）**；所有 JSP 均禁止直接访问。自定义 JSP 标签位于 `WEB-INF/tags/`（4 个 `.tag` 文件，不是 JSPF）。
 
-### 7.1 页面组成
+### 7.1 页面与组件组成
 
 - 用户端：首页、登录注册、个人中心、我的发布/收藏/留言/认领、资料与密码、物品列表/搜索/发布/详情、公告列表/详情。
-- 管理端：管理员登录、工作台、用户、审核、物品、分类、地点、公告、留言、举报、认领、匹配、AI 建议、AI 日志、操作日志、统计图表。
-- 公共片段：响应式导航与页脚、一次性密码展示、分页组件。
-- 静态资源：`static/css/app.css`、`static/js/app.js`、`static/js/statistics.js`。
+- 管理端：管理员登录（独立双栏页）、工作台、用户、审核、物品、分类、地点、公告、留言、举报、认领、匹配、AI 建议、AI 日志、操作日志、统计图表。
+- 公共片段（3 个 JSPF）：`header.jspf`（文档头、内联 SVG sprite、skip-link、前台顶栏或后台顶栏+左侧分组侧栏）、`footer.jspf`（贴底页脚、一次性密码弹层 `#secretBox`、脚本引入）、`pagination.jspf`（分页组件）。
+- 自定义标签（`WEB-INF/tags/`）：`icon.tag`（本地 SVG 图标 `<ui:icon>`）、`status.tag`（中文状态徽标 `<ui:status>`）、`item-card.tag`（物品卡片 `<ui:item-card>`，真实封面与无图插画、收藏状态）、`personal-nav.tag`（个人中心共享子导航 `<ui:personal-nav>`）。
+- 静态资源：`static/css/app.css`、`static/js/app.js`（基础 AJAX/CSRF/Toast/AI 预览/图片预检/日期占位，原有提交逻辑未改动）、`static/js/form-enhance.js`（表单交互增强）、`static/js/statistics.js`（图表视觉配置与数据加载）、`static/icons/sprite.svg`（本地 SVG `<symbol>` 图标库）、`static/illustrations/`（SVG 插画）。
+- 所有自有 CSS/JS 引用均带版本查询参数（`?v=...`），避免 SFTP 原地部署时浏览器启发式缓存到旧版或半写入文件。
 
-### 7.2 交互与响应式
+### 7.2 视觉设计与响应式布局
 
-- Bootstrap 5.3.3 和 ECharts 5.5.1 通过 WebJar 随 WAR 打包，不依赖外部 CDN。
-- 普通表单使用 URL 编码；文件发布表单使用 `multipart/form-data`；统一附带 CSRF 请求头。
-- 登录、注册、审核、认领、举报、收藏、删除、AI 建议等操作采用异步提交，统一显示成功或错误提示。
-- 发布页支持图片数量/大小前端预检和 AI 分类、关键词、完整性预览；AI 不可用时显示规则降级结果。
-- 统计页包含地点、分类、类型、状态、处理完成率、发布趋势 6 个图表，并支持近 7/30 天切换和容器缩放。
-- 网格在手机端单列展示；表格放入横向滚动容器；导航自动折叠；图片和卡片不溢出。
-- “我的发布”中待审核或已驳回信息可进入编辑页重新填写并提交审核；编辑链接只携带 `itemId`，由 `<c:url>` 生成并自动补全上下文路径（不再重复拼接 `${ctx}`），参数由 JSTL 统一做 URL 编码；编辑页从服务端读取该物品并完整回显标题、详细描述、联系方式、颜色、品牌、具体位置、时间、分类与地点，非所有者 403、不可编辑状态 409；不重新选择图片时保留原图，选择新图则替换。
-- 页脚布局：`body` 使用 `min-height: 100vh`（回退 `100dvh`）并纵向 flex，`main` 自适应撑开，`.app-footer` 始终位于页面底部，长页面跟随文档末尾。
-- 时间输入：发布页“丢失/拾取时间”和智能搜索页起止时间保留原生日期时间选择器，空值未聚焦时通过标准 `color: transparent` 隐藏原生占位文字并叠加自定义占位（“请选择日期和时间”/“选择开始时间”/“选择结束时间”），聚焦或已有值时恢复原生控件文字与日历按钮；不再使用 IDEA 报“未知伪选择器”的 `::-webkit-datetime-edit`。
-- 发布页“详细描述”改为“补充独有特征与经过”，提示不要重复标题、分类、地点、时间、颜色和品牌；发布页 AI 预览以 URL 编码提交文本字段（不携带图片），结果卡片显示与数据库一致的分类（并自动填入分类下拉）、去重后的关键词和缺失字段。
-- 物品详情页的认领表单说明同一用户只能保留一条待处理或已通过申请、被驳回或取消后可重新申请以及其他用户仍可提交；重复提交时界面显示友好错误提示而不跳转。
-- 管理后台工作台新增“公告管理”入口卡片，链接 `/admin/notices`；移除标题区与顶部导航、工作台“物品审核”卡片重复的“处理待审核”按钮，待审核处理统一从“物品审核”进入。
-- 后台导航修复：Servlet 转发到 JSP 后 `pageContext.request.requestURI` 会变为 `/WEB-INF/jsp/...`，原 `header.jspf` 直接用它判断 `isAdminPage` 恒为 false，导致管理页面仍显示前台导航且“更多管理”下拉不可见。现优先读取 `javax.servlet.forward.request_uri` 计算导航路径，管理页面恢复后台导航（后台首页、物品审核、更多管理），前台页面保持原导航。
+- 主题：青墨（`#174C4F` / `#123B3F`）+ 暖琥珀（`#E6A43C`）+ 暖纸背景（`#F5F6F1`），圆角卡片、柔和阴影与胶囊状态徽标。Bootstrap 5.3.3 和 ECharts 5.5.1 通过 WebJar 随 WAR 打包，不依赖外部 CDN。
+- 前台：浅色顶栏（品牌“拾”标与导航链接、右侧用户入口）；首页深青 Hero 卡片配 SVG 插画、悬浮搜索卡与快捷词、服务闭环卡片；列表与收藏卡片优先展示真实封面缩略图，无图显示按 `itemType` 区分的 SVG 插画。
+- 后台：`header.jspf` 优先读取 `javax.servlet.forward.request_uri`（回退 `requestURI`）计算 `navigationPath` 与 `isAdminPage`。后台页为**顶栏 + 左侧 `.admin-sidebar` 分组侧栏**：常用管理项在上，下方“更多管理”展开运营与系统子项（保留“更多管理 → 子菜单”点击路径）；≤991px 折叠为汉堡按钮控制 `#adminSidebarMenu`，≤389px 精简顶栏文字防溢出。移除工作台重复的“处理待审核”按钮但保留 `/admin/review` 入口。
+- 页脚贴底：`body` 采用 `min-height: 100vh`（支持 `100dvh`）纵向 flex，`main` 为唯一主内容区；全部 32 个页面的 `<main>` 均带 `id="mainContent" tabindex="-1"`，公共页 `.skip-link` 键盘聚焦后回车直接跳转主区域。`.app-footer` 位于正常文档流末尾，长页面不遮挡。
+- 时间输入：保留原生 `datetime-local` 与日历按钮，空值未聚焦时用标准 `color: transparent`（不用 `-webkit-datetime-edit`）隐藏原生占位并叠加自定义占位，聚焦或已有值时恢复。
+- 网格窄屏自动降列；表格置于 `.table-responsive` 内滚动，文档级无横向溢出；label 与控件 `id` 关联完整，必填字段带 `.req` 星号。
 
-### 7.3 页面测试
+### 7.3 图标、图片与状态组件
 
-- `FrontendPageCompilationTest` 使用嵌入式 Tomcat 9 请求并编译全部公开、用户和管理端 JSP，同时校验静态资源返回 200 且响应不含 `JasperException`。
-- 公共布局：`header.jspf` 优先根据 `javax.servlet.forward.request_uri`（无转发时回退 `pageContext.request.requestURI`）计算 `isAdminPage`，只输出导航与文档头；31 个使用公共片段的 JSP 各自维护唯一的 `<main>` 容器；`footer.jspf` 只输出页脚与脚本，避免嵌套 `<main>` 和标签不闭合。
-- Edge 无头浏览器在 1440px、768px、390px 三种宽度下检查公开页面、登录注册、个人中心、发布页与 AI 辅助检查，并验证用户与管理员登录、后台页面及 6 个 ECharts 图表渲染，最终 144/144 项通过，无横向溢出、控制台错误或页面异常。
-- `FrontendPageCompilationTest` 额外创建待审核物品，校验“我的发布”编辑链接为 `/lost-found/item/publish?...` 且不出现重复上下文路径；同时覆盖所有者查看待审核详情、联系方式不掩码、游客 404 及本人查看不写入浏览历史；并断言后台工作台不再出现重复的“处理待审核”按钮但保留 `/admin/review` 入口、管理页面顶部导航为后台菜单（含“更多管理”且无前台“发布信息”），且 `app.css` 不包含 `-webkit-datetime-edit`、空值时间输入使用标准 `color: transparent` 规则。
-- 最新 Edge 无头浏览器回归 33/33 通过：`1440×900`、`768×1024`、`390×844` 下登录页与首页页脚均位于文档/视口底部；搜索页与发布页时间占位在空值、聚焦、有值、清空时切换正确；发布页提示与 AI 预览输出正确（真实 AI 非降级、分类 `电子设备` id=2、`missingFields=[]`、关键词仅 `充电盒、蓝色贴纸、右耳划痕`），发布后详情页展示正常且无控制台错误。
-- 本轮远程 Edge 无头浏览器回归 59/59 通过：公告公开列表/详情；注册、发布、首轮编辑完整回显与二次编辑保存；所有者详情展示完整描述与联系方式、非所有者联系方式脱敏；首次认领成功，重复认领界面显示友好提示且 API 返回 HTTP 409 `CLAIM_EXISTS`（非 500 `DATABASE_ERROR`）；管理后台首页存在“公告管理”入口，公告发布、公开访问、编辑、下线后 404、重新发布、删除后 404 全流程通过；无页面异常与意外控制台错误。
+- **本地 SVG 图标**：`sprite.svg` 含 50 个 24×24 线性 `<symbol>` 图标，通过 `<%@ include file="/static/icons/sprite.svg" %>` 静态内联进页面；根节点带内联 `style="display:none" width="0" height="0"`，不依赖外部 CSS 隐藏。`<ui:icon>` 输出带 `width="20" height="20" viewBox="0 0 24 24"` 的 `<svg class="app-icon"><use href="#icon-..."/></svg>`，有尺寸兜底且允许 CSS 覆盖，并规避 `AuthFilter` 拦截直接 GET `.svg` 的限制。
+- **真实封面与原图**：`item-card.tag` 用 `${ctx}/media/${item.coverImage}` 经 `MediaServlet` 鉴权加载封面（`loading="lazy"`），`ItemDao`/`FavoriteDao` 封面子查询返回图片记录 ID `im.id` 而不拼磁盘路径；详情页 `itemCarousel` 展示多图轮播；编辑页 `ItemServlet` 在 `editable` 校验后只读查询 `editImages` 并在 `publish.jsp` 展示已有原图（未选新图保留原图）。联系方式脱敏与所有权规则不变。
+- **中文状态徽标**：`<ui:status kind="..." value="..."/>` 统一映射——`item`（待审核/已发布/已匹配/认领中/已完成/已驳回/已关闭）、`claim`（待处理/已通过/已拒绝/已取消）、`report`（待处理/已处理/已驳回）、`notice`（草稿/已发布/已下线）、`ai`（待确认/已采纳/已驳回/辅助信息）、`match`、`common`（正常/已禁用/成功/失败；用户、字典与日志状态必须显式传 `kind="common"`）。详情收藏按钮保留动态文字符号 `${detail.favorited ? '★ 已收藏' : '☆ 收藏'}`。
+- **统计图表**：6 个图表容器 ID、`#statisticsRoot[data-range]` 与 `dataset.loaded` 保持不变；7/30 天切换按钮位于“发布趋势”卡片标题栏内，只改变趋势横轴点数，其余图保持累计口径；饼图标签映射为中文（失物/拾物与物品状态中文名），配色与圆角随主题。
+
+### 7.4 表单与交互行为
+
+- 基础提交协议不变：普通表单 URL 编码、发布表单 `multipart/form-data`、统一 CSRF；异步表单继续使用 `data-ajax="true"`、`data-confirm`（原生确认框）、`data-reload`、`data-success-redirect`、`data-reveal-password` 钩子。32 个 JSP 源码级 `<form>` 的 action/method/enctype/data-* 钩子及控件 name/type/required/maxlength/form 属性与重构前基线 **0 差异**。
+- `form-enhance.js` 在 `app.js` 之后作为独立外部脚本加载（不修改 `app.js`）：
+  - **中文行内校验**：捕获阶段拦截 `submit`，按后端规则校验用户名、密码长度与字母数字组合、两次密码一致、昵称、邮箱、手机号、举报确认结果必填等；不合法时不发请求，标 `.is-invalid` 红框与 `.invalid-feedback` 红字并聚焦，修正后实时消除。JS 设置 `noValidate` 避免隐藏面板原生校验报错；无 JS 时注册页回退完整单页表单。
+  - **分步注册**：第 1 步账号/昵称/密码（2×2 网格、4 段密码强度进度条与规则勾选、安全提示卡）→ 第 2 步选填邮箱/手机号（隐私保护说明与账号摘要）；隐藏步骤不 `disabled` 输入框，“上一步/下一步”按钮位于 `<form>` 外。确认密码有实时一致性提示且与报错红字互斥。
+  - **密码强度条**：注册页与修改密码页（自动注入非表单控件节点）均有实时强度进度条与安全指引。
+  - **提交加载态**：监听 `app.js` 的 submit 按钮 `disabled` 变化，自动显示 spinner、场景文案（`登录中…/注册中…/保存中…/处理中…`）与 `aria-busy`，结束后还原。
+  - **服务端错误持久化与定位**：监听失败 Toast 插入，将错误文案转为字段旁持久红字或表单顶部 `.form-error-summary` 红条（toast 消失后仍保留）；分步表单中属于第 1 步的错误字段会自动切回第 1 步聚焦。配合 `UserService.hasConstraintCause` 1 行修复（继续遍历 `ServiceException` 包装的 cause 链），邮箱/手机号唯一键冲突恢复为设计原意的 409 `CONTACT_EXISTS` 并在输入框红字提示，不再返回 500 通用文案。
+- **可访问性与缓存防护**：`:focus-visible` 高对比深青焦点环（深色侧栏用琥珀色），`.btn-outline-warning/info/success` 文字调深使非渐变背景对比度 ≥4.5:1，`prefers-reduced-motion: reduce` 下动画/过渡近乎 0 时长。sprite 内联隐藏与图标 `width/height` 兜底保证 CSS 异常时也不爆版；`?v=` 参数彻底隔离旧的残缺 CSS 缓存。
+
+### 7.5 页面测试
+
+- `FrontendPageCompilationTest`：嵌入式 Tomcat 9 编译渲染全部 JSP 并验证静态资源 200、无 `JasperException`；覆盖编辑链接 `/lost-found/item/publish?itemId=...` 无重复上下文、所有者查看待审核不掩码且不写浏览历史、游客 404、后台审核入口保留且无重复“处理待审核”按钮、时间占位 CSS 规则。
+- `UiDesignContractTest`（10 项）：覆盖上述图标/CSP/CSRF/单 `main`/星号/封面/状态标签/后台契约/外部表单关联/资源版本参数/分步结构/skip-link 与对比度令牌的源码契约。
+- 阶段 6 远端复测（IDEA 部署后 Edge 无头浏览器）：**117 项“页面 × 视口”组合**（多角色含编辑页、详情页、统计页，宽度 1440/1024/768/390/360）全部通过（HTTP 200、唯一 `main#mainContent`、无横向溢出、页脚在主体下方、label 与星号有效、无重复 ID、0 JS/控制台错误、0 外部请求）；33 个路由文本对比度 0 问题；键盘首个 Tab 显示 skip-link 且回车聚焦 `mainContent`、Tab 焦点环可见；移动端后台侧栏折叠正常；减少动效生效；运行时表单签名比对通过。交互增强专项 **26/26 通过**（真实 409 邮箱/手机号字段红框持久化、延迟响应下加载 spinner 捕获、真实注册/登录/改密落库）。
 
 ## 8. IDEA 远程 Tomcat 配置与运行
 
@@ -527,13 +537,13 @@ mvn test
 
 | 项目 | 配置值 |
 |---|---|
-| 远程服务器 | `10.151.137.121` |
+| 远程服务器 | `10.236.29.121` |
 | Tomcat 安装目录 | `/usr/local/tomcat90` |
 | JDK | `/usr/local/java/jdk1.8.0_202` |
 | HTTP 端口 | `8080` |
 | JMX 端口 | `1099` |
-| RMI 回连主机 | `10.151.137.121` |
-| SFTP 主机/端口 | `10.151.137.121:22` |
+| RMI 回连主机 | `10.236.29.121` |
+| SFTP 主机/端口 | `10.236.29.121:22` |
 | SFTP 根目录（Path from root 基准） | `/usr/local/tomcat90` |
 | 暂存 Path from root | `lost-found-staging` |
 | 暂存绝对路径（Mapped as） | `/usr/local/tomcat90/lost-found-staging` |
@@ -541,7 +551,7 @@ mvn test
 | AI 超时（服务器环境覆盖） | `15` 秒 |
 | 部署 Artifact | `lost-found:war exploded` |
 | 部署上下文 | `/lost-found` |
-| 访问 URL | `http://10.151.137.121:8080/lost-found` |
+| 访问 URL | `http://10.236.29.121:8080/lost-found` |
 
 配置要点：
 
@@ -549,21 +559,23 @@ mvn test
 - IDEA 的 SFTP 根目录必须设为 Tomcat 基础目录 `/usr/local/tomcat90`；暂存 Artifact 放到 `lost-found-staging`，避免上传到 `webapps` 后与 IDEA 的 JMX 创建上下文发生自动部署竞争。
 - Context 描述符必须放在 `conf/Catalina/localhost`，由 IDEA 生成 `lost-found.xml`，其中 `docBase` 指向 `/usr/local/tomcat90/lost-found-staging/lost-found`。
 - 远程 Tomcat 的 `<Host>` 设置 `autoDeploy="false"`，保留默认的 `deployOnStartup`：运行期由 IDEA 通过 JMX 部署，重启时由 `conf/Catalina/localhost/lost-found.xml` 自动加载应用。
-- `setenv.sh` 将 `-Djava.rmi.server.hostname` 设为远程可达地址 `10.151.137.121`，不能使用 `0.0.0.0`。
+- `setenv.sh` 将 `-Djava.rmi.server.hostname` 设为远程可达地址 `10.236.29.121`，不能使用 `0.0.0.0`。
 - 运行环境变量保存在服务器本地 `/etc/lost-found/lost-found.env`（权限 `600`），由 `/usr/local/tomcat90/bin/setenv.sh` 读取；该文件包含凭据，不进入 Git。
 - SSH 密码、数据库密码和 AI API Key 不得写入 `.run`、`.idea`、README 或版本库。
 
 ### 8.2 运行测试步骤
 
 1. 在 IDEA 中打开 `Run/Debug Configurations`，选择 `Remote Tomcat - lost-found`。
-2. 确认 App Server 为 `Tomcat 9.0.98`，JMX 端口为 `1099`，URL 为 http://10.151.137.121:8080/lost-found 。
+2. 确认 App Server 为 `Tomcat 9.0.98`，JMX 端口为 `1099`，URL 为 http://10.236.29.121:8080/lost-found 。
 3. 确认 Deployment 为 `lost-found:war exploded`，Application context 为 `/lost-found`；Remote staging 类型为 `sftp`，Path from root 为 `lost-found-staging`，Mapped as 为 `/usr/local/tomcat90/lost-found-staging`。
 4. 在 IDEA 中执行 Run，确认控制台出现“已连接到服务器”“工件已成功部署”。
-5. 访问 http://10.151.137.121:8080/lost-found/health 预期 HTTP 200 且 JSON 中 `data.status` 为 `UP`。
+5. 访问 http://10.236.29.121:8080/lost-found/health 预期 HTTP 200 且 JSON 中 `data.status` 为 `UP`。
 6. 验证 `/home`、`/user/login`、`/admin/login`、静态资源和 `/api/csrf` 均返回 200；测试结束后清理临时用户与业务测试数据。
 7. 首次启动会生成随机一次性管理员密码，仅记录在服务器 Tomcat 日志中；首次登录后必须立即改密。
 
 ### 8.3 远程运行测试结果
+
+> 本节至 8.5 为早期业务基线（UI 重构前）的发布与回归历史记录，保留备查；当前测试基线与部署环境以第 6 节、8.6 和第 9 节为准。
 
 - IDEA Remote Tomcat 构建、SFTP 上传和 JMX 部署成功：上传 168 个文件（约 23MB），控制台显示工件已成功部署，远程 Context 为 `/lost-found`。
 - `/health` 返回 HTTP 200，`data.status=UP`；`/home`、`/user/login`、`/admin/login`、CSS/JS 静态资源与 `/api/csrf` 均返回 HTTP 200。
@@ -580,7 +592,7 @@ mvn test
 - 编辑回显、重复认领与公告管理修复后通过 IDEA 重新构建并部署：`/health` 返回 `UP`，`/notice/list` 展示首次启动自动创建的欢迎公告；远程 Edge 无头浏览器回归 59/59 通过，覆盖编辑页完整回显（详细描述、联系方式、颜色、品牌、具体位置、时间、分类、地点）、所有者/非所有者详情权限与联系方式脱敏、首次认领成功，重复认领 409 `CLAIM_EXISTS` 及界面友好提示，管理后台公告入口与公告发布/编辑/下线/重发/删除全流程；测试数据清理 17 行后再次清理为 0，`REMAINING_ROWS=0`。
 - 后台导航与时间样式清理后同步到远程 `lost-found-staging/lost-found` 部署目录（仅 JSP/CSS 变更，无需重启 Tomcat）：远程 Edge 增量回归 22/22 通过，`app.css` 已移除 `-webkit-datetime-edit`，空值/聚焦/有值/清空四种状态占位与文字颜色切换正确；后台工作台不再显示重复的“处理待审核”按钮，顶部导航切换为后台菜单并恢复“更多管理”下拉，“物品审核”入口保留在后台导航与工作台卡片中，用户管理等后台页面正常渲染；测试临时用户与日志清理 3 行后再次清理为 0，`REMAINING_ROWS=0`。
 
-### 8.4 生产发布验证结果
+### 8.4 生产发布验证结果（早期业务基线历史记录）
 
 - 发布一致性：远程 `lost-found-staging/lost-found/WEB-INF/classes` 下 107 个 class 与本地构建逐一 SHA-256 一致；`WEB-INF/jsp`、`static`、`WEB-INF/web.xml` 共 39 个文件与本地源码逐一 SHA-256 一致，无缺漏或差异。
 - 本地构建与测试：`mvn test` 12 个测试套件、22 项测试，0 失败、0 错误，1 项实时 AI 用例按环境变量预期跳过；`mvn package` 生成 `target/lost-found.war`。
@@ -595,6 +607,13 @@ mvn test
 - **JSP 编译报错**：修复 `header.jspf` 中未定义的 `isAdminPage` 以及公共片段嵌套 `<main>` 的问题，31 个页面各自保留唯一 `<main>`；清理 `FrontendPreviewServer` 的无用 import 与冗余初始化，并添加 SQL 检查抑制注解。IDEA 中页面及其公共片段均无红色错误。
 - 上述修复后重新执行 `mvn test`、`mvn package` 并通过 IDEA 重新部署，不再出现 JSP 编译或 JSTL 解析错误。
 
+### 8.6 本轮 UI 重构部署与测试库隔离记录
+
+- **部署方式**：使用本机 IntelliJ IDEA `Remote Tomcat - lost-found`（SFTP 到 `/usr/local/tomcat90/lost-found-staging/lost-found`，停止并重新运行）部署；每次部署后核对远端目标 JSP/JSPF/标签/JS/CSS/受影响 class 的 SHA-256 与本地构建一致，并确认 `/health` 连续返回 `UP`。
+- **数据库隔离**：远程 `/etc/lost-found/lost-found.env`（权限 `600`）中 `LOST_FOUND_DB_URL` 指向同机 MySQL 8 的专用测试库 `lost_found_test`，`LOST_FOUND_UPLOAD_DIR=/data/lost-found/test-uploads`。原库 `lost_found` 未做结构或数据改动（复核物品总数仍为 15）。
+- **模型配置**：远端 `LOST_FOUND_AI_BASE_URL=http://47.120.68.25:65535/v1` （远程模型服务 OpenAI 兼容接口），`LOST_FOUND_AI_MODEL=local-model`，超时 15 秒、重试 1 次、关闭思考模式；API Key 仅存于服务器受保护环境文件，不写入文档、代码或 Git。
+- **缓存防护记录**：曾因 SFTP 原地覆盖上传时打开页面导致浏览器缓存了半写入 `app.css`（顶栏配色混杂、内联 sprite 与图标巨大）。已通过全部自有 CSS/JS 加 `?v=` 版本参数、sprite 根节点内联 `display:none`、`<ui:icon>` 内联宽高兜底修复，并用“拦截裸 `app.css` 返回 12KB 残缺 CSS + 24h 强缓存”模拟验证：浏览器对旧裸 URL 请求 0 次，全部页面渲染正常。
+
 ## 9. 当前阶段交付状态
 
 - 已完成：阶段 1 数据模型与迁移；阶段 2 后端接口与 AI 集成；阶段 3 前端页面、静态资源与浏览器自测；阶段 4 联调与回归。
@@ -605,4 +624,5 @@ mvn test
 - 远程验证：IDEA 远程部署成功（编译 0 错误）；`/health` 返回 `UP`；端到端接口联调 66/66 通过；高 ID 修复后远程回归 22/22 通过；页面与 AI 预览浏览器回归 33/33 通过；Edge 三视口历史回归 144/144 通过；真实 AI 预览为非降级结果；本轮修复后远程 Edge 浏览器回归 59/59 通过（编辑回显、重复认领 409、公告全生命周期）；后台导航与时间样式清理后远程增量回归 22/22 通过（后台导航、去重入口、时间占位 CSS）。
 - 生产发布验证：远程部署与本地构建一致（107 个 class、39 个 Web 文件哈希一致）；生产 Edge 浏览器回归 74/74 通过，真实 AI 预览为非降级结果；测试数据清理 22 行、复查 0 行，演示数据计数前后完全一致。
 - 数据清理：远程测试数据已全部清理，`REMAINING_ROWS=0`。
-- 当前状态：阶段 1–4 已完成，生产环境已部署并通过发布验证（74/74），现有演示数据保留在 `lost_found` 中，等待最终验收。
+- 当前状态：业务基线阶段 1–4 及 **UI 视觉重构阶段 1–6**（含表单交互增强、缓存版本参数、对比度与 skip-link 收口）均已实现并完成远端部署自测；相关文档已同步至最新结构。远程访问地址 `http://10.236.29.121:8080/lost-found` 当前连接测试库 `lost_found_test`，原库 `lost_found` 未改动（物品数仍为 15）。
+- UI 重构最终本地自测：13 个测试套件 **33 项测试全部通过（0 失败、0 错误、0 跳过）**，`mvn package` 生成 `target/lost-found.war`；远端部署文件 SHA-256 与本地一致，`/health` 返回 `UP`。

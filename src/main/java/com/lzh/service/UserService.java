@@ -181,7 +181,6 @@ public class UserService {
         Throwable current = ex;
         while (current != null) {
             if (current instanceof SQLIntegrityConstraintViolationException) return true;
-            if (current instanceof ServiceException) return false;
             current = current.getCause();
         }
         return false;
